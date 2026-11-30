@@ -1,0 +1,10 @@
+# Firmware generado por arduino-cli (hex, elf, eep, bin)
+build/
+
+# Extensiones de VS Code instaladas en el workspace
+.vscode/extensions/
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
