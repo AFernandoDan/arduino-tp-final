@@ -1,4 +1,4 @@
 [wokwi]
 version = 1
-firmware = "build/sketch.ino.hex"
-elf = "build/sketch.ino.elf"
+firmware = "build/arduino-tp-final.ino.hex"
+elf = "build/arduino-tp-final.ino.elf"

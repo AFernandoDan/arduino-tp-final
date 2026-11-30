@@ -4,11 +4,14 @@
     {
       "label": "Compilar",
       "type": "process",
-      "command": "pwsh",
+      "command": "arduino-cli",
       "args": [
-        "-NoProfile",
-        "-File",
-        "${workspaceFolder}/.vscode/compile.ps1"
+        "compile",
+        "--warnings",
+        "default",
+        "--output-dir",
+        "${workspaceFolder}/build",
+        "${workspaceFolder}"
       ],
       "group": {
         "kind": "build",
