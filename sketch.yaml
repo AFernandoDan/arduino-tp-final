@@ -1,11 +1,11 @@
 profiles:
-  nano:
-    fqbn: arduino:avr:nano:cpu=atmega328
+  esp32:
+    fqbn: esp32:esp32:esp32doit-devkit-v1
     platforms:
-      - platform: arduino:avr (1.8.8)
+      - platform: esp32:esp32 (2.0.17)
     libraries:
       - Adafruit GFX Library (2.0.0)
       - Adafruit BusIO (1.17.4)
-      - Adafruit SSD1306 (2.5.18)
+      - Adafruit ILI9341 (1.7.1)
 
-default_profile: nano
+default_profile: esp32
