@@ -45,6 +45,47 @@
         "panel": "shared",
         "focus": false
       }
+    },
+    {
+      "label": "Compilar Racing",
+      "type": "process",
+      "command": "arduino-cli",
+      "args": [
+        "compile",
+        "--fqbn",
+        "esp32:esp32:esp32doit-devkit-v1",
+        "--warnings",
+        "default",
+        "--output-dir",
+        "${workspaceFolder}/racing/build",
+        "${workspaceFolder}/racing"
+      ],
+      "problemMatcher": "$gcc",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "focus": false
+      }
+    },
+    {
+      "label": "Compilar y subir Racing",
+      "type": "process",
+      "command": "arduino-cli",
+      "args": [
+        "compile",
+        "--fqbn",
+        "esp32:esp32:esp32doit-devkit-v1",
+        "--upload",
+        "-p",
+        "/dev/ttyUSB0",
+        "${workspaceFolder}/racing"
+      ],
+      "problemMatcher": "$gcc",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "focus": false
+      }
     }
   ]
 }

@@ -1,13 +1,16 @@
-# Breakout ESP32 + ILI9341
+# Juegos ESP32 + TFT ILI9341
 
-Juego estilo Breakout (rompeladrillos) para **ESP32** con pantalla **TFT ILI9341 240x320 por SPI** y dos botones para mover la paleta.
+Juegos para **ESP32** con pantalla **TFT ILI9341 240x320 (SPI)**, **2 pulsadores** y **buzzer**.
 
-## Hardware
+- `arkanoid/`: Breakout (rompeladrillos).
+- `racing/`: carreras (esquivar autos) con música de fondo.
+
+## Hardware (común a ambos juegos)
 
 - Placa ESP32 (NodeMCU-32S / DOIT DevKit V1)
 - Display TFT ILI9341 240x320 (SPI)
 - 2 pulsadores
-- Buzzer piezoeléctrico (suena en los impactos)
+- Buzzer piezoeléctrico
 
 ### Conexiones
 
@@ -23,10 +26,10 @@ Juego estilo Breakout (rompeladrillos) para **ESP32** con pantalla **TFT ILI9341
 | SCK | GPIO18 |
 | MISO | GPIO19 (opcional) |
 
-| Botón | ESP32 |
+| Botón / Buzzer | ESP32 |
 |---|---|
-| Izquierda | GPIO32 → GND |
-| Derecha | GPIO33 → GND |
+| Pulsador izquierdo / arriba | GPIO32 → GND |
+| Pulsador derecho / abajo | GPIO33 → GND |
 | Buzzer (+) | GPIO25 |
 | Buzzer (−) | GND |
 
@@ -38,7 +41,7 @@ En el **Arduino IDE**:
 - Gestor de librerías: instalar **TFT_eSPI** (Bodmer).
 - Driver USB: si no aparece el puerto, instalar el **CP210x VCP** (Silicon Labs).
 
-La configuración de pines del display está versionada en `build_opt.h`, en la carpeta del sketch. No hace falta editar la librería en `Arduino/libraries`.
+La configuración de pines del display está versionada en el `build_opt.h` de cada juego (no hace falta editar la librería en `Arduino/libraries`).
 
 En **terminal** con `arduino-cli`:
 
@@ -51,70 +54,59 @@ arduino-cli lib install "TFT_eSPI"
 
 ### Arduino IDE
 
-1. Placa: **NodeMCU-32S** (o ESP32 Dev Module).
-2. Puerto: el del ESP32 (ej. `/dev/ttyUSB0`).
-3. Compilar y subir.
+1. Abrir `arkanoid/arkanoid.ino` o `racing/racing.ino`.
+2. Placa: **NodeMCU-32S** (o ESP32 Dev Module).
+3. Puerto del ESP32 (ej. `/dev/ttyUSB0`) y subir.
 
 ### Terminal (`arduino-cli`)
 
+Arkanoid:
 ```bash
-arduino-cli compile --fqbn esp32:esp32:esp32doit-devkit-v1 .
-arduino-cli upload -p /dev/ttyUSB0 --fqbn esp32:esp32:esp32doit-devkit-v1 .
+arduino-cli compile --fqbn esp32:esp32:esp32doit-devkit-v1 --output-dir arkanoid/build --upload -p /dev/ttyUSB0 arkanoid
 ```
 
-O todo en un paso:
-
+Racing:
 ```bash
-arduino-cli compile --fqbn esp32:esp32:esp32doit-devkit-v1 --upload -p /dev/ttyUSB0 .
+arduino-cli compile --fqbn esp32:esp32:esp32doit-devkit-v1 --output-dir racing/build --upload -p /dev/ttyUSB0 racing
 ```
 
-## Configuración del juego
+También están las tareas de VS Code **"Compilar Arkanoid"**, **"Compilar y subir Arkanoid"**, **"Compilar Racing"** y **"Compilar y subir Racing"**.
 
-Parámetros en `arduino-tp-final.ino` (bloque "Configuración"):
+## Simular en Wokwi
 
+1. Compilar el juego (genera `<juego>/build/<juego>.ino.bin`).
+2. F1 → **Wokwi: Select Config File** → elegir `arkanoid/wokwi.toml` o `racing/wokwi.toml`.
+3. **Wokwi: Start Simulator**.
+
+## Configuración
+
+`arkanoid/arkanoid.ino`:
 | Parámetro | Descripción |
 |---|---|
-| `CONFIG_BALL_SPEED_BASE` | Velocidad base de la pelota (px/frame) |
-| `CONFIG_PADDLE_SPEED` | Velocidad de la paleta / tabla deslizante |
-| `CONFIG_BUZZER_PIN` | GPIO del buzzer (25) |
-| `CONFIG_BUZZER_FREQ` | Frecuencia del beep (Hz) |
-| `CONFIG_BUZZER_MS` | Duración del beep (ms) |
+| `CONFIG_BALL_SPEED_BASE` | Velocidad base de la pelota |
+| `CONFIG_PADDLE_SPEED` | Velocidad de la paleta |
+| `CONFIG_BUZZER_*` | Pin, frecuencia y duración del beep de impacto |
 
-El buzzer suena en cada impacto (paleta o ladrillo).
+`racing/racing.ino`:
+| Parámetro | Descripción |
+|---|---|
+| `CONFIG_PLAYER_SPEED` | Avance de la pista |
+| `CONFIG_RIVAL_SPEED_MIN/MAX` | Velocidad de los autos rivales |
+| `CONFIG_MUSIC_TEMPO_MS` | Tempo de la música de fondo |
+| `CONFIG_BUZZER_PIN` | Pin del buzzer |
 
-## Probar el display
+## Sketches de prueba
 
-```bash
-arduino-cli compile --fqbn esp32:esp32:esp32doit-devkit-v1 --upload -p /dev/ttyUSB0 test_display
-arduino-cli monitor -p /dev/ttyUSB0 -c baudrate=115200
-```
-
-Debe mostrar pantallas roja, verde y azul, y luego "TFT OK" con un círculo amarillo. En el Arduino IDE: abrir `test_display/test_display.ino`, elegir la placa y subir.
+- `healthcheck/`: parpadea un LED en GPIO2 (prueba básica de la placa).
+- `test_display/`: pinta colores, texto y figuras (prueba del display).
+- `test_buzzer/`: barrido de frecuencias para hallar la resonancia del buzzer.
 
 ## Hacer el buzzer más fuerte
 
-Un piezo pasivo alimentado directo del GPIO suena bajo porque la excursión es de solo ~3.3 V. Opciones, de más simple a más efectiva:
+Un piezo pasivo directo del GPIO suena bajo (~3.3 V). Opciones:
 
-1. **Sintonizar la frecuencia de resonancia** (gratis): los piezo suenan más fuerte cerca de su frecuencia de resonancia (suele estar entre **2 y 4 kHz**). Probá subir `CONFIG_BUZZER_FREQ` a 2500–3500 Hz. Si querés, armamos un sketch de barrido para encontrar el punto más fuerte.
+1. **Frecuencia de resonancia**: subir `CONFIG_BUZZER_FREQ` (arkanoid) o usar `test_buzzer` para encontrar el pico (2–4 kHz).
+2. **Driver con transistor a 5 V**: `GPIO25 → R 1kΩ → Base` (NPN 2N2222/BC337) o Gate (MOSFET 2N7000/AO3400); `Emisor/Source → GND`; `Buzzer(+) → 5 V (VIN)`; `Buzzer(−) → Colector/Drain`. MOSFET: `10kΩ` Gate→GND.
+3. **Buzzer activo o módulo amplificador** (ej. PAM8302 + parlante).
 
-2. **Manejar el buzzer con 5 V mediante un transistor** (recomendado). El GPIO solo controla la base/gate:
-   - Transistor NPN (2N2222 / BC337) o MOSFET lógico (2N7000 / AO3400).
-   - `GPIO25 → R 1kΩ → Base` (o Gate)
-   - `Emisor/Source → GND`
-   - `Buzzer (+) → 5 V (pin VIN del ESP32)`
-   - `Buzzer (−) → Colector/Drain`
-   - MOSFET: agregar `10kΩ` entre Gate y GND. Opcional: `100Ω` en serie con el buzzer.
-   El código **no cambia**: sigue manejando `CONFIG_BUZZER_PIN`.
-
-3. **Usar un buzzer activo o un módulo con driver/amplificador**: un módulo activo trae su propio oscilador y suena más; o un pequeño amplificador (ej. PAM8302) con parlante para mucho más volumen.
-
-4. **Varios buzzers en paralelo** (mismos dos cables): suma nivel sonoro.
-
-5. **Acoplamiento acústico**: montar el piezo en una pequeña caja/cavidad suele aumentar el volumen percibido.
-
-> Si el buzzer es **activo** (con oscilador propio), `tone()` solo lo prende/apaga y la frecuencia no cambia el volumen; en ese caso conviene el punto 2 o 3.
-
-## Otros sketches
-
-- `healthcheck/`: hace parpadear un LED en GPIO2 (prueba básica de la placa).
-- `test_display/`: pinta colores, texto y figuras para probar la pantalla.
+> Si el buzzer es activo (oscilador propio), la frecuencia no cambia el volumen; conviene la opción 2 o 3.

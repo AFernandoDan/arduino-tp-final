@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "author": "Fernando Aguero",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp32",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-ili9341",
+      "id": "tft",
+      "top": -30,
+      "left": 180,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnLeft",
+      "top": 180,
+      "left": 120,
+      "attrs": {
+        "color": "blue",
+        "label": "IZQ",
+        "bounce": "1",
+        "key": "ArrowLeft"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnRight",
+      "top": 260,
+      "left": 120,
+      "attrs": {
+        "color": "green",
+        "label": "DER",
+        "bounce": "1",
+        "key": "ArrowRight"
+      }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buzzer",
+      "top": 180,
+      "left": 320,
+      "attrs": {
+        "volume": "1.0"
+      }
+    }
+  ],
+  "connections": [
+    ["tft:VCC", "esp32:3V3", "red", []],
+    ["tft:GND", "esp32:GND.1", "black", []],
+    ["tft:CS", "esp32:D15", "green", []],
+    ["tft:RST", "esp32:D4", "yellow", []],
+    ["tft:D/C", "esp32:D2", "blue", []],
+    ["tft:MOSI", "esp32:D23", "purple", []],
+    ["tft:SCK", "esp32:D18", "orange", []],
+    ["tft:LED", "esp32:3V3", "red", []],
+    ["tft:MISO", "esp32:D19", "gray", []],
+    ["btnLeft:2.l", "esp32:D32", "blue", []],
+    ["btnLeft:1.r", "esp32:GND.2", "black", []],
+    ["btnRight:2.l", "esp32:D33", "green", []],
+    ["btnRight:1.r", "esp32:GND.2", "black", []],
+    ["buzzer:2", "esp32:D25", "red", []],
+    ["buzzer:1", "esp32:GND.2", "black", []]
+  ],
+  "dependencies": {}
+}

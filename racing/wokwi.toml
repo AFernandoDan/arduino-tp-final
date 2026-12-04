@@ -1,0 +1,4 @@
+[wokwi]
+version = 1
+firmware = "build/racing.ino.bin"
+elf = "build/racing.ino.elf"
