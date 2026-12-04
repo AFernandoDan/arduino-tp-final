@@ -45,9 +45,9 @@
   "connections": [
     ["tft:VCC", "esp32:3V3", "red", []],
     ["tft:GND", "esp32:GND.1", "black", []],
-    ["tft:CS", "esp32:D5", "green", []],
+    ["tft:CS", "esp32:D15", "green", []],
     ["tft:RST", "esp32:D4", "yellow", []],
-    ["tft:D/C", "esp32:D27", "blue", []],
+    ["tft:D/C", "esp32:D2", "blue", []],
     ["tft:MOSI", "esp32:D23", "purple", []],
     ["tft:SCK", "esp32:D18", "orange", []],
     ["tft:LED", "esp32:3V3", "red", []],

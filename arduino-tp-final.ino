@@ -1,12 +1,7 @@
-#include <SPI.h>
-#include <Adafruit_GFX.h>
-#include <Adafruit_ILI9341.h>
+#include <TFT_eSPI.h>
 
-#define TFT_CS   5
-#define TFT_DC   27
-#define TFT_RST  4
-
-Adafruit_ILI9341 tft = Adafruit_ILI9341(TFT_CS, TFT_DC, TFT_RST);
+// TFT_eSPI toma el controlador ILI9341 y los pines de User_Setup.h.
+TFT_eSPI tft = TFT_eSPI();
 
 #define SCREEN_WIDTH 320
 #define SCREEN_HEIGHT 240
@@ -32,7 +27,7 @@ Adafruit_ILI9341 tft = Adafruit_ILI9341(TFT_CS, TFT_DC, TFT_RST);
 #define DEBOUNCE_MS 20
 
 const uint16_t BRICK_COLORS[BRICK_ROWS] = {
-  ILI9341_RED, ILI9341_ORANGE, ILI9341_YELLOW, ILI9341_GREEN
+  TFT_RED, TFT_ORANGE, TFT_YELLOW, TFT_GREEN
 };
 
 float ball_x, ball_y;
@@ -93,7 +88,7 @@ void setup() {
 
   tft.begin();
   tft.setRotation(1);
-  tft.fillScreen(ILI9341_BLACK);
+  tft.fillScreen(TFT_BLACK);
 
   resetGame();
 }
@@ -166,7 +161,7 @@ void moveBall() {
 
       int brick_x = BRICK_OFFSET_X + ball_grid_x * (BRICK_WIDTH + BRICK_GAP);
       int brick_y = BRICK_OFFSET_Y + ball_grid_y * (BRICK_HEIGHT + BRICK_GAP);
-      tft.fillRect(brick_x, brick_y, BRICK_WIDTH, BRICK_HEIGHT, ILI9341_BLACK);
+      tft.fillRect(brick_x, brick_y, BRICK_WIDTH, BRICK_HEIGHT, TFT_BLACK);
 
       bool all_bricks_cleared = true;
       for (int i = 0; i < BRICK_COLUMNS; i++) {
@@ -189,11 +184,11 @@ void moveBall() {
 }
 
 void drawGame() {
-  tft.fillCircle((int)prev_ball_x, (int)prev_ball_y, BALL_SIZE, ILI9341_BLACK);
-  tft.fillRect(prev_paddle_x, paddle_y, PADDLE_WIDTH, PADDLE_HEIGHT, ILI9341_BLACK);
+  tft.fillCircle((int)prev_ball_x, (int)prev_ball_y, BALL_SIZE, TFT_BLACK);
+  tft.fillRect(prev_paddle_x, paddle_y, PADDLE_WIDTH, PADDLE_HEIGHT, TFT_BLACK);
 
-  tft.fillRect(paddle_x, paddle_y, PADDLE_WIDTH, PADDLE_HEIGHT, ILI9341_WHITE);
-  tft.fillCircle((int)ball_x, (int)ball_y, BALL_SIZE, ILI9341_WHITE);
+  tft.fillRect(paddle_x, paddle_y, PADDLE_WIDTH, PADDLE_HEIGHT, TFT_WHITE);
+  tft.fillCircle((int)ball_x, (int)ball_y, BALL_SIZE, TFT_WHITE);
 
   prev_ball_x = ball_x;
   prev_ball_y = ball_y;
@@ -215,15 +210,16 @@ void drawBricks() {
 }
 
 void showEndScreen() {
-  tft.fillScreen(ILI9341_BLACK);
-  tft.setTextSize(3);
-  tft.setTextColor(win ? ILI9341_GREEN : ILI9341_RED);
+  tft.fillScreen(TFT_BLACK);
+  tft.setTextFont(4);
+  tft.setTextSize(1);
+  tft.setTextColor(win ? TFT_GREEN : TFT_RED);
 
   const char *msg = win ? "You win!" : "You lose!";
-  int16_t x1, y1;
-  uint16_t w, h;
-  tft.getTextBounds(msg, 0, 0, &x1, &y1, &w, &h);
-  tft.setCursor((SCREEN_WIDTH - w) / 2 - x1, (SCREEN_HEIGHT - h) / 2 - y1);
+  int16_t textWidth = tft.textWidth(msg);
+  int16_t textHeight = tft.fontHeight();
+  tft.setCursor((SCREEN_WIDTH - textWidth) / 2,
+                (SCREEN_HEIGHT - textHeight) / 2);
   tft.print(msg);
 }
 
@@ -247,6 +243,6 @@ void resetGame() {
     }
   }
 
-  tft.fillScreen(ILI9341_BLACK);
+  tft.fillScreen(TFT_BLACK);
   drawBricks();
 }
