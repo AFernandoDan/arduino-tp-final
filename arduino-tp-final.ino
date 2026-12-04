@@ -1,6 +1,6 @@
 #include <TFT_eSPI.h>
 
-// TFT_eSPI toma el controlador ILI9341 y los pines de User_Setup.h.
+// TFT_eSPI toma el controlador ILI9341 y los pines definidos en build_opt.h.
 TFT_eSPI tft = TFT_eSPI();
 
 #define SCREEN_WIDTH 320
@@ -8,11 +8,20 @@ TFT_eSPI tft = TFT_eSPI();
 
 #define PADDLE_WIDTH 64
 #define PADDLE_HEIGHT 6
-#define PADDLE_SPEED 8
 #define PADDLE_Y (SCREEN_HEIGHT - 22)
 
-#define BALL_SIZE 4
-#define BALL_SPEED 3.0
+#define BALL_SIZE 6
+
+// ======================= Configuración =======================
+#define CONFIG_BALL_SPEED_BASE   2.0f   // Velocidad base de la pelota (px/frame)
+#define CONFIG_PADDLE_SPEED      6      // Velocidad de la paleta / tabla deslizante
+#define CONFIG_BUZZER_PIN        25     // GPIO del buzzer de impacto
+#define CONFIG_BUZZER_FREQ       2700   // Frecuencia del beep (Hz) - cercana a la resonancia
+#define CONFIG_BUZZER_MS         40     // Duración del beep (ms)
+// =============================================================
+
+#define BALL_SPEED   CONFIG_BALL_SPEED_BASE
+#define PADDLE_SPEED CONFIG_PADDLE_SPEED
 
 #define BRICK_ROWS 4
 #define BRICK_COLUMNS 8
@@ -75,6 +84,15 @@ struct DebouncedButton {
 DebouncedButton btnLeft;
 DebouncedButton btnRight;
 
+void buzzerInit() {
+  pinMode(CONFIG_BUZZER_PIN, OUTPUT);
+  digitalWrite(CONFIG_BUZZER_PIN, LOW);
+}
+
+void buzzerImpact() {
+  tone(CONFIG_BUZZER_PIN, CONFIG_BUZZER_FREQ, CONFIG_BUZZER_MS);
+}
+
 void resetGame();
 void handleGameplay();
 void moveBall();
@@ -85,6 +103,7 @@ void showEndScreen();
 void setup() {
   btnLeft.begin(BTN_LEFT);
   btnRight.begin(BTN_RIGHT);
+  buzzerInit();
 
   tft.begin();
   tft.setRotation(1);
@@ -148,6 +167,7 @@ void moveBall() {
     float magnitude = sqrt(ball_speed_x * ball_speed_x + ball_speed_y * ball_speed_y);
     ball_speed_x = sin(angle) * magnitude;
     ball_speed_y = -cos(angle) * magnitude;
+    buzzerImpact();
   }
 
   int ball_grid_x = (int)((ball_x - BRICK_OFFSET_X) / (float)(BRICK_WIDTH + BRICK_GAP));
@@ -162,6 +182,7 @@ void moveBall() {
       int brick_x = BRICK_OFFSET_X + ball_grid_x * (BRICK_WIDTH + BRICK_GAP);
       int brick_y = BRICK_OFFSET_Y + ball_grid_y * (BRICK_HEIGHT + BRICK_GAP);
       tft.fillRect(brick_x, brick_y, BRICK_WIDTH, BRICK_HEIGHT, TFT_BLACK);
+      buzzerImpact();
 
       bool all_bricks_cleared = true;
       for (int i = 0; i < BRICK_COLUMNS; i++) {

@@ -40,6 +40,15 @@
         "bounce": "1",
         "key": "ArrowRight"
       }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buzzer",
+      "top": 180,
+      "left": 320,
+      "attrs": {
+        "volume": "1.0"
+      }
     }
   ],
   "connections": [
@@ -55,7 +64,9 @@
     ["btnLeft:2.l", "esp32:D32", "blue", []],
     ["btnLeft:1.r", "esp32:GND.2", "black", []],
     ["btnRight:2.l", "esp32:D33", "green", []],
-    ["btnRight:1.r", "esp32:GND.2", "black", []]
+    ["btnRight:1.r", "esp32:GND.2", "black", []],
+    ["buzzer:2", "esp32:D25", "red", []],
+    ["buzzer:1", "esp32:GND.2", "black", []]
   ],
   "dependencies": {}
 }

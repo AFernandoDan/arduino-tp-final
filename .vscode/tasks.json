@@ -7,6 +7,8 @@
       "command": "arduino-cli",
       "args": [
         "compile",
+        "--fqbn",
+        "esp32:esp32:esp32doit-devkit-v1",
         "--warnings",
         "default",
         "--output-dir",
@@ -17,6 +19,26 @@
         "kind": "build",
         "isDefault": true
       },
+      "problemMatcher": "$gcc",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "focus": false
+      }
+    },
+    {
+      "label": "Compilar y subir",
+      "type": "process",
+      "command": "arduino-cli",
+      "args": [
+        "compile",
+        "--fqbn",
+        "esp32:esp32:esp32doit-devkit-v1",
+        "--upload",
+        "-p",
+        "/dev/ttyUSB0",
+        "${workspaceFolder}"
+      ],
       "problemMatcher": "$gcc",
       "presentation": {
         "reveal": "always",
