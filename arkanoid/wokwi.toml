@@ -1,0 +1,4 @@
+[wokwi]
+version = 1
+firmware = "build/arkanoid.ino.bin"
+elf = "build/arkanoid.ino.elf"

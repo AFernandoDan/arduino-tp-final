@@ -1,4 +1,0 @@
-[wokwi]
-version = 1
-firmware = "build/arduino-tp-final.ino.bin"
-elf = "build/arduino-tp-final.ino.elf"

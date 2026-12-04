@@ -2,7 +2,7 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Compilar",
+      "label": "Compilar Arkanoid",
       "type": "process",
       "command": "arduino-cli",
       "args": [
@@ -12,8 +12,8 @@
         "--warnings",
         "default",
         "--output-dir",
-        "${workspaceFolder}/build",
-        "${workspaceFolder}"
+        "${workspaceFolder}/arkanoid/build",
+        "${workspaceFolder}/arkanoid"
       ],
       "group": {
         "kind": "build",
@@ -27,7 +27,7 @@
       }
     },
     {
-      "label": "Compilar y subir",
+      "label": "Compilar y subir Arkanoid",
       "type": "process",
       "command": "arduino-cli",
       "args": [
@@ -37,7 +37,7 @@
         "--upload",
         "-p",
         "/dev/ttyUSB0",
-        "${workspaceFolder}"
+        "${workspaceFolder}/arkanoid"
       ],
       "problemMatcher": "$gcc",
       "presentation": {
