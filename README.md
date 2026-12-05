@@ -60,6 +60,8 @@ arduino-cli lib install "TFT_eSPI"
 
 ### Terminal (`arduino-cli`)
 
+#### Linux
+
 Arkanoid:
 ```bash
 arduino-cli compile --fqbn esp32:esp32:esp32doit-devkit-v1 --output-dir arkanoid/build --upload -p /dev/ttyUSB0 arkanoid
@@ -69,6 +71,22 @@ Racing:
 ```bash
 arduino-cli compile --fqbn esp32:esp32:esp32doit-devkit-v1 --output-dir racing/build --upload -p /dev/ttyUSB0 racing
 ```
+
+#### Windows (Git Bash)
+
+Desde la carpeta raíz del proyecto, usando el `arduino-cli.exe` incluido en Arduino IDE:
+
+Arkanoid:
+```bash
+"/c/Users/Vaqui/AppData/Local/Programs/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe" compile --fqbn esp32:esp32:esp32doit-devkit-v1 --output-dir arkanoid/build --upload -p COM3 arkanoid
+```
+
+Racing:
+```bash
+"/c/Users/Vaqui/AppData/Local/Programs/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe" compile --fqbn esp32:esp32:esp32doit-devkit-v1 --output-dir racing/build --upload -p COM3 racing
+```
+
+Reemplazar `COM3` por el puerto de la placa y ajustar la ruta de `arduino-cli.exe` si Arduino IDE está instalado en otra ubicación. Cada juego guarda sus archivos compilados en su propia carpeta `build`.
 
 También están las tareas de VS Code **"Compilar Arkanoid"**, **"Compilar y subir Arkanoid"**, **"Compilar Racing"** y **"Compilar y subir Racing"**.
 
