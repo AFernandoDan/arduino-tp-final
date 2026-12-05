@@ -33,6 +33,8 @@ TFT_eSPI tft = TFT_eSPI();
 
 #define BTN_LEFT 32
 #define BTN_RIGHT 33
+#define BTN_ACTION 26
+#define BTN_PAUSE 27
 #define DEBOUNCE_MS 20
 
 const uint16_t BRICK_COLORS[BRICK_ROWS] = {
@@ -56,6 +58,7 @@ struct DebouncedButton {
   uint8_t pin;
   bool lastRaw;
   bool stable;
+  bool pressedEvent;
   unsigned long lastChange;
 
   void begin(uint8_t p) {
@@ -63,26 +66,39 @@ struct DebouncedButton {
     pinMode(pin, INPUT_PULLUP);
     lastRaw = digitalRead(pin);
     stable = lastRaw;
+    pressedEvent = false;
     lastChange = millis();
   }
 
   // Pressed when the pin is LOW (button wired to GND, INPUT_PULLUP).
-  bool isPressed() {
+  void update() {
     bool raw = digitalRead(pin);
     unsigned long now = millis();
     if (raw != lastRaw) {
       lastChange = now;
       lastRaw = raw;
     }
+    pressedEvent = false;
     if (now - lastChange >= DEBOUNCE_MS) {
+      pressedEvent = stable == HIGH && lastRaw == LOW;
       stable = lastRaw;
     }
-    return stable == LOW;
   }
+
+  bool isPressed() { return stable == LOW; }
+  bool wasPressed() { return pressedEvent; }
 };
 
 DebouncedButton btnLeft;
 DebouncedButton btnRight;
+DebouncedButton btnAction;
+DebouncedButton btnPause;
+
+enum Screen { MAIN_MENU, PLAYING, PAUSE_MENU, CONFIRM_MENU, END_MENU };
+Screen screen = MAIN_MENU;
+int pauseSelection = 0;
+int confirmSelection = 1; // No
+int endSelection = 0;
 
 void buzzerInit() {
   pinMode(CONFIG_BUZZER_PIN, OUTPUT);
@@ -99,28 +115,152 @@ void moveBall();
 void drawGame();
 void drawBricks();
 void showEndScreen();
+void drawMainMenu();
+void drawPauseMenu();
+void drawConfirmation();
+void restoreGameScreen();
 
 void setup() {
   btnLeft.begin(BTN_LEFT);
   btnRight.begin(BTN_RIGHT);
+  btnAction.begin(BTN_ACTION);
+  btnPause.begin(BTN_PAUSE);
   buzzerInit();
 
   tft.begin();
   tft.setRotation(1);
   tft.fillScreen(TFT_BLACK);
 
-  resetGame();
+  drawMainMenu();
 }
 
 void loop() {
-  if (!game_over) {
+  btnLeft.update();
+  btnRight.update();
+  btnAction.update();
+  btnPause.update();
+
+  if (screen == MAIN_MENU) {
+    if (btnAction.wasPressed()) {
+      resetGame();
+      screen = PLAYING;
+    }
+  } else if (screen == PLAYING) {
+    if (btnPause.wasPressed()) {
+      noTone(CONFIG_BUZZER_PIN);
+      pauseSelection = 0;
+      screen = PAUSE_MENU;
+      drawPauseMenu();
+      return;
+    }
     handleGameplay();
     drawGame();
-  } else {
-    showEndScreen();
-    delay(2000);
-    resetGame();
+    if (game_over) {
+      endSelection = 0;
+      screen = END_MENU;
+      showEndScreen();
+    }
+  } else if (screen == PAUSE_MENU) {
+    if (btnLeft.wasPressed() || btnRight.wasPressed()) {
+      pauseSelection = (pauseSelection + (btnLeft.wasPressed() ? 2 : 1)) % 3;
+      buzzerImpact();
+      drawPauseMenu();
+    } else if (btnAction.wasPressed()) {
+      if (pauseSelection == 0) {
+        screen = PLAYING;
+        restoreGameScreen();
+      } else {
+        confirmSelection = 1;
+        screen = CONFIRM_MENU;
+        drawConfirmation();
+      }
+    }
+  } else if (screen == CONFIRM_MENU) {
+    if (btnPause.wasPressed()) {
+      screen = PAUSE_MENU;
+      drawPauseMenu();
+    } else if (btnLeft.wasPressed() || btnRight.wasPressed()) {
+      confirmSelection = 1 - confirmSelection;
+      buzzerImpact();
+      drawConfirmation();
+    } else if (btnAction.wasPressed()) {
+      if (confirmSelection == 1) {
+        screen = PAUSE_MENU;
+        drawPauseMenu();
+      } else if (pauseSelection == 1) {
+        resetGame();
+        screen = PLAYING;
+      } else {
+        screen = MAIN_MENU;
+        drawMainMenu();
+      }
+    }
+  } else if (screen == END_MENU) {
+    if (btnLeft.wasPressed() || btnRight.wasPressed()) {
+      endSelection = 1 - endSelection;
+      buzzerImpact();
+      showEndScreen();
+    } else if (btnAction.wasPressed()) {
+      if (endSelection == 0) {
+        resetGame();
+        screen = PLAYING;
+      } else {
+        screen = MAIN_MENU;
+        drawMainMenu();
+      }
+    }
   }
+  delay(1);
+}
+
+void drawMainMenu() {
+  tft.fillScreen(TFT_BLACK);
+  tft.setTextFont(4);
+  tft.setTextSize(1);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawCentreString("ARKANOID", SCREEN_WIDTH / 2, 60, 4);
+  tft.setTextColor(TFT_YELLOW, TFT_BLACK);
+  tft.drawCentreString("Jugar", SCREEN_WIDTH / 2, 125, 4);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawCentreString("Accion: confirmar", SCREEN_WIDTH / 2, 200, 4);
+}
+
+void drawPauseMenu() {
+  const char *options[] = { "Continuar", "Reiniciar", "Menu principal" };
+  tft.fillScreen(TFT_BLACK);
+  tft.setTextSize(1);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawCentreString("PAUSA", SCREEN_WIDTH / 2, 30, 4);
+  for (int i = 0; i < 3; i++) {
+    tft.setTextColor(i == pauseSelection ? TFT_YELLOW : TFT_WHITE, TFT_BLACK);
+    tft.drawCentreString(options[i], SCREEN_WIDTH / 2, 80 + i * 32, 4);
+  }
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawCentreString("Accion: confirmar", SCREEN_WIDTH / 2, 205, 4);
+}
+
+void drawConfirmation() {
+  tft.fillScreen(TFT_BLACK);
+  tft.setTextSize(1);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawCentreString(pauseSelection == 1 ? "Reiniciar?" : "Volver al menu?", SCREEN_WIDTH / 2, 40, 4);
+  tft.drawCentreString("Perderas la partida", SCREEN_WIDTH / 2, 80, 4);
+  tft.setTextColor(confirmSelection == 0 ? TFT_YELLOW : TFT_WHITE, TFT_BLACK);
+  tft.drawCentreString("Si", 110, 130, 4);
+  tft.setTextColor(confirmSelection == 1 ? TFT_YELLOW : TFT_WHITE, TFT_BLACK);
+  tft.drawCentreString("No", 210, 130, 4);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawCentreString("Pausa: cancelar", SCREEN_WIDTH / 2, 200, 4);
+}
+
+void restoreGameScreen() {
+  tft.fillScreen(TFT_BLACK);
+  drawBricks();
+  tft.fillRect(paddle_x, paddle_y, PADDLE_WIDTH, PADDLE_HEIGHT, TFT_WHITE);
+  tft.fillCircle((int)ball_x, (int)ball_y, BALL_SIZE, TFT_WHITE);
+  prev_ball_x = ball_x;
+  prev_ball_y = ball_y;
+  prev_paddle_x = paddle_x;
 }
 
 void handleGameplay() {
@@ -234,14 +374,14 @@ void showEndScreen() {
   tft.fillScreen(TFT_BLACK);
   tft.setTextFont(4);
   tft.setTextSize(1);
-  tft.setTextColor(win ? TFT_GREEN : TFT_RED);
-
-  const char *msg = win ? "You win!" : "You lose!";
-  int16_t textWidth = tft.textWidth(msg);
-  int16_t textHeight = tft.fontHeight();
-  tft.setCursor((SCREEN_WIDTH - textWidth) / 2,
-                (SCREEN_HEIGHT - textHeight) / 2);
-  tft.print(msg);
+  tft.setTextColor(win ? TFT_GREEN : TFT_RED, TFT_BLACK);
+  tft.drawCentreString(win ? "Ganaste!" : "Perdiste!", SCREEN_WIDTH / 2, 30, 4);
+  tft.setTextColor(endSelection == 0 ? TFT_YELLOW : TFT_WHITE, TFT_BLACK);
+  tft.drawCentreString("Jugar de nuevo", SCREEN_WIDTH / 2, 90, 4);
+  tft.setTextColor(endSelection == 1 ? TFT_YELLOW : TFT_WHITE, TFT_BLACK);
+  tft.drawCentreString("Menu principal", SCREEN_WIDTH / 2, 130, 4);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawCentreString("Accion: confirmar", SCREEN_WIDTH / 2, 200, 4);
 }
 
 void resetGame() {

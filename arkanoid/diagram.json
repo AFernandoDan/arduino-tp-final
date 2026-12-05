@@ -42,6 +42,30 @@
       }
     },
     {
+      "type": "wokwi-pushbutton",
+      "id": "btnAction",
+      "top": 340,
+      "left": 120,
+      "attrs": {
+        "color": "yellow",
+        "label": "ACCION",
+        "bounce": "1",
+        "key": "Space"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnPause",
+      "top": 420,
+      "left": 120,
+      "attrs": {
+        "color": "red",
+        "label": "PAUSA",
+        "bounce": "1",
+        "key": "Escape"
+      }
+    },
+    {
       "type": "wokwi-buzzer",
       "id": "buzzer",
       "top": 180,
@@ -65,6 +89,10 @@
     ["btnLeft:1.r", "esp32:GND.2", "black", []],
     ["btnRight:2.l", "esp32:D33", "green", []],
     ["btnRight:1.r", "esp32:GND.2", "black", []],
+    ["btnAction:2.l", "esp32:D26", "yellow", []],
+    ["btnAction:1.r", "esp32:GND.2", "black", []],
+    ["btnPause:2.l", "esp32:D27", "red", []],
+    ["btnPause:1.r", "esp32:GND.2", "black", []],
     ["buzzer:2", "esp32:D25", "red", []],
     ["buzzer:1", "esp32:GND.2", "black", []]
   ],
