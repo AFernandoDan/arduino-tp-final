@@ -2,6 +2,7 @@
 #include "botones.h"
 #include "configuracion.h"
 #include "led.h"
+#include "niveles.h"
 #include "pantallas.h"
 #include "record.h"
 #include "sonido.h"
@@ -16,15 +17,6 @@ const uint16_t BRICK_COLORS[BRICK_ROWS] = {
   TFT_RED, TFT_GREEN, TFT_BLUE, TFT_PURPLE, TFT_MAGENTA
 };
 
-// Cada byte representa una fila de ocho ladrillos; agregar niveles aqui.
-const uint8_t LEVELS[][BRICK_ROWS] = {
-  { 0xff, 0xff, 0xff, 0xff, 0x00 },
-  { 0x81, 0xc3, 0xe7, 0xff, 0x00 },
-  { 0xff, 0x5a, 0xa5, 0x7e, 0x00 },
-  { 0x18, 0x3c, 0x7e, 0x3c, 0x18 },
-  { 0x18, 0x3c, 0x7e, 0xff, 0xff }
-};
-const int LEVEL_COUNT = sizeof(LEVELS) / sizeof(LEVELS[0]);
 const float DIFFICULTY_SPEED[] = { 1.6f, 2.0f, 2.4f };
 const int DIFFICULTY_RADIUS[] = { 7, 6, 5 };
 const char *const DIFFICULTY_NAMES[] = { "Facil", "Normal", "Dificil" };
@@ -44,11 +36,6 @@ int prev_paddle_x;
 int paddleWidth = BASE_PADDLE_WIDTH;
 int prevPaddleWidth = BASE_PADDLE_WIDTH;
 
-enum BrickType { EMPTY, NORMAL, RESISTANT_2, RESISTANT_3, INDESTRUCTIBLE, EXPLOSIVE, REWARD };
-struct Brick {
-  BrickType type;
-  uint8_t hits;
-};
 Brick bricks[BRICK_COLUMNS][BRICK_ROWS];
 int lastBrickX = -1, lastBrickY = -1;
 
@@ -623,11 +610,10 @@ void checkLevelCleared() {
     }
   }
   updateLevelTimer();
-  lastTimeBonus = levelTimeRemaining / 1000;
+  lastTimeBonus = Niveles::bonusTiempo(levelTimeRemaining);
   score += lastTimeBonus;
-  if (currentLevel + 1 == LEVEL_COUNT) {
-    const int difficultyBonuses[] = { 500, 1000, 1500 };
-    finalDifficultyBonus = difficultyBonuses[difficulty];
+  if (currentLevel + 1 == Niveles::cantidad()) {
+    finalDifficultyBonus = Niveles::bonusDificultad(difficulty);
     score += finalDifficultyBonus;
     win = true;
     game_over = true;
@@ -637,12 +623,7 @@ void checkLevelCleared() {
 }
 
 void updateLevelTimer() {
-  unsigned long now = millis();
-  unsigned long elapsed = now - levelClock;
-  levelClock = now;
-  unsigned long previousSeconds = levelTimeRemaining / 1000;
-  levelTimeRemaining = elapsed >= levelTimeRemaining ? 0 : levelTimeRemaining - elapsed;
-  if (previousSeconds != levelTimeRemaining / 1000) drawHud();
+  if (Niveles::actualizarTiempo(millis(), levelClock, levelTimeRemaining)) drawHud();
 }
 
 // Letras de 3x5 pixeles: E, R, L, V, +, C, D, M.
@@ -1120,95 +1101,7 @@ void loadLevel() {
   prev_paddle_x = paddle_x;
   prevPaddleWidth = paddleWidth;
 
-  for (int i = 0; i < BRICK_COLUMNS; i++) {
-    for (int j = 0; j < BRICK_ROWS; j++) {
-      Brick &brick = bricks[i][j];
-      brick.type = (LEVELS[currentLevel][j] & (1u << i)) ? NORMAL : EMPTY;
-      brick.hits = brick.type == EMPTY ? 0 : 1;
-      if (brick.type == EMPTY) continue;
-
-      // Las posiciones base resistentes se reducen en Facil y aumentan en Dificil.
-      bool baseResistant = (i + j * 2) % 5 == 1 ||
-                           (currentLevel >= 3 && (i + j * 3) % 6 == 0);
-      bool extraResistant = (i + j * 3) % 5 == 2;
-      if ((baseResistant && (difficulty != 0 || (i + j) % 2 == 0)) ||
-          (difficulty == 2 && extraResistant)) {
-        brick.type = RESISTANT_2;
-        brick.hits = 2;
-      }
-      // Especiales fijos: los indestructibles quedan en los extremos superiores.
-      if (currentLevel >= 1 && j == 0 && (i == 0 || i == 7)) {
-        brick.type = INDESTRUCTIBLE;
-        brick.hits = 0;
-      } else if (currentLevel >= 1 && j == 2 && (i == 0 || i == 7)) {
-        brick.type = RESISTANT_3;
-        brick.hits = 3;
-      } else if (currentLevel == 2 && j == 0 && (i == 3 || i == 4)) {
-        brick.type = EXPLOSIVE;
-        brick.hits = 1;
-      }
-      if (currentLevel == 3) {
-        if (j == 2 && (i == 1 || i == 6)) {
-          brick.type = INDESTRUCTIBLE;
-          brick.hits = 0;
-        } else if (j == 1 && (i == 2 || i == 5)) {
-          brick.type = RESISTANT_3;
-          brick.hits = 3;
-        }
-      } else if (currentLevel == 4) {
-        if ((j == 2 && (i == 1 || i == 6)) ||
-            (j == 3 && (i == 0 || i == 7))) {
-          brick.type = INDESTRUCTIBLE;
-          brick.hits = 0;
-        } else if (j == 3 && (i == 2 || i == 5)) {
-          brick.type = RESISTANT_3;
-          brick.hits = 3;
-        } else if (j == 4 && (i == 3 || i == 4)) {
-          brick.type = EXPLOSIVE;
-          brick.hits = 1;
-        }
-      }
-    }
-  }
-
-  // Reemplazar solo ladrillos normales, sin tocar especiales fijos.
-  int rewardsRemaining = currentLevel + 4;
-  if (currentLevel == 2) {
-    // Adyacentes a los dos explosivos para poder probar su interaccion.
-    for (int i = 3; i <= 4; i++) {
-      bricks[i][1].type = REWARD;
-      bricks[i][1].hits = 1;
-      rewardsRemaining--;
-    }
-  }
-  for (int j = BRICK_ROWS - 1; j >= 0 && rewardsRemaining > 0; j--) {
-    for (int i = 0; i < BRICK_COLUMNS && rewardsRemaining > 0; i++) {
-      if (bricks[i][j].type == NORMAL && (i + j) % 2 == 0) {
-        bricks[i][j].type = REWARD;
-        bricks[i][j].hits = 1;
-        rewardsRemaining--;
-      }
-    }
-  }
-  for (int j = BRICK_ROWS - 1; j >= 0 && rewardsRemaining > 0; j--) {
-    for (int i = 0; i < BRICK_COLUMNS && rewardsRemaining > 0; i++) {
-      if (bricks[i][j].type == NORMAL) {
-        bricks[i][j].type = REWARD;
-        bricks[i][j].hits = 1;
-        rewardsRemaining--;
-      }
-    }
-  }
-  // Garantizar las recompensas de los niveles nuevos incluso en dificultad alta.
-  for (int j = BRICK_ROWS - 1; currentLevel >= 3 && j >= 0 && rewardsRemaining > 0; j--) {
-    for (int i = 0; i < BRICK_COLUMNS && rewardsRemaining > 0; i++) {
-      if (bricks[i][j].type == RESISTANT_2) {
-        bricks[i][j].type = REWARD;
-        bricks[i][j].hits = 1;
-        rewardsRemaining--;
-      }
-    }
-  }
+  Niveles::cargarLadrillos(bricks, currentLevel, difficulty);
 
   tft.fillScreen(TFT_BLACK);
   drawHud();
