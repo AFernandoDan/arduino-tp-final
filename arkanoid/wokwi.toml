@@ -1,4 +1,4 @@
 [wokwi]
 version = 1
-firmware = "build/arkanoid.ino.bin"
-elf = "build/arkanoid.ino.elf"
+firmware = "build/esp32.esp32.esp32doit-devkit-v1/arkanoid.ino.bin"
+elf = "build/esp32.esp32.esp32doit-devkit-v1/arkanoid.ino.elf"
