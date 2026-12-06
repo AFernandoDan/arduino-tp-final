@@ -24,7 +24,7 @@ TFT_eSPI tft = TFT_eSPI();
 #define BALL_SPEED   CONFIG_BALL_SPEED_BASE
 #define PADDLE_SPEED CONFIG_PADDLE_SPEED
 
-#define BRICK_ROWS 4
+#define BRICK_ROWS 5
 #define BRICK_COLUMNS 8
 #define BRICK_WIDTH 34
 #define BRICK_HEIGHT 14
@@ -47,14 +47,16 @@ TFT_eSPI tft = TFT_eSPI();
 #define DEBOUNCE_MS 20
 
 const uint16_t BRICK_COLORS[BRICK_ROWS] = {
-  TFT_RED, TFT_GREEN, TFT_BLUE, TFT_PURPLE
+  TFT_RED, TFT_GREEN, TFT_BLUE, TFT_PURPLE, TFT_MAGENTA
 };
 
 // Cada byte representa una fila de ocho ladrillos; agregar niveles aqui.
 const uint8_t LEVELS[][BRICK_ROWS] = {
-  { 0xff, 0xff, 0xff, 0xff },
-  { 0x81, 0xc3, 0xe7, 0xff },
-  { 0xff, 0x5a, 0xa5, 0x7e }
+  { 0xff, 0xff, 0xff, 0xff, 0x00 },
+  { 0x81, 0xc3, 0xe7, 0xff, 0x00 },
+  { 0xff, 0x5a, 0xa5, 0x7e, 0x00 },
+  { 0x18, 0x3c, 0x7e, 0x3c, 0x18 },
+  { 0x18, 0x3c, 0x7e, 0xff, 0xff }
 };
 const int LEVEL_COUNT = sizeof(LEVELS) / sizeof(LEVELS[0]);
 const float DIFFICULTY_SPEED[] = { 1.6f, 2.0f, 2.4f };
@@ -849,7 +851,7 @@ void hitBrick(int x, int y) {
   brick.type = EMPTY; // Marcar antes de propagar evita ciclos y puntos duplicados.
   score += (type == NORMAL || type == REWARD) ? 10 : type == RESISTANT_3 ? 30 : 20;
   drawBrick(x, y);
-  if (type == REWARD) spawnCapsule(x, y);
+  if (type == REWARD || (type == NORMAL && random(100) < 35)) spawnCapsule(x, y);
   if (type == EXPLOSIVE) {
     for (int dx = -1; dx <= 1; dx++) {
       for (int dy = -1; dy <= 1; dy++) {
@@ -926,11 +928,10 @@ void spawnCapsule(int x, int y) {
       capsules[i].active = true;
       capsules[i].x = BRICK_OFFSET_X + x * (BRICK_WIDTH + BRICK_GAP) + (BRICK_WIDTH - CAPSULE_WIDTH) / 2;
       capsules[i].y = BRICK_OFFSET_Y + y * (BRICK_HEIGHT + BRICK_GAP);
-      // Elegir primero la categoria da igual probabilidad a buenos y malos,
-      // aunque existan distintas cantidades de poderes en cada grupo.
+      // La categoria positiva tiene un 60 % y la negativa un 40 %.
       const PowerType positive[] = { EXPAND, SLOW, EXTRA_LIFE, CATCH, LASER, MULTIBALL };
       const PowerType negative[] = { SHRINK, FAST };
-      if (random(2) == 0) {
+      if (random(100) < 60) {
         capsules[i].power = positive[random(sizeof(positive) / sizeof(positive[0]))];
       } else {
         capsules[i].power = negative[random(sizeof(negative) / sizeof(negative[0]))];
@@ -1369,7 +1370,8 @@ void loadLevel() {
       if (brick.type == EMPTY) continue;
 
       // Las posiciones base resistentes se reducen en Facil y aumentan en Dificil.
-      bool baseResistant = (i + j * 2) % 5 == 1;
+      bool baseResistant = (i + j * 2) % 5 == 1 ||
+                           (currentLevel >= 3 && (i + j * 3) % 6 == 0);
       bool extraResistant = (i + j * 3) % 5 == 2;
       if ((baseResistant && (difficulty != 0 || (i + j) % 2 == 0)) ||
           (difficulty == 2 && extraResistant)) {
@@ -1386,6 +1388,27 @@ void loadLevel() {
       } else if (currentLevel == 2 && j == 0 && (i == 3 || i == 4)) {
         brick.type = EXPLOSIVE;
         brick.hits = 1;
+      }
+      if (currentLevel == 3) {
+        if (j == 2 && (i == 1 || i == 6)) {
+          brick.type = INDESTRUCTIBLE;
+          brick.hits = 0;
+        } else if (j == 1 && (i == 2 || i == 5)) {
+          brick.type = RESISTANT_3;
+          brick.hits = 3;
+        }
+      } else if (currentLevel == 4) {
+        if ((j == 2 && (i == 1 || i == 6)) ||
+            (j == 3 && (i == 0 || i == 7))) {
+          brick.type = INDESTRUCTIBLE;
+          brick.hits = 0;
+        } else if (j == 3 && (i == 2 || i == 5)) {
+          brick.type = RESISTANT_3;
+          brick.hits = 3;
+        } else if (j == 4 && (i == 3 || i == 4)) {
+          brick.type = EXPLOSIVE;
+          brick.hits = 1;
+        }
       }
     }
   }
@@ -1412,6 +1435,16 @@ void loadLevel() {
   for (int j = BRICK_ROWS - 1; j >= 0 && rewardsRemaining > 0; j--) {
     for (int i = 0; i < BRICK_COLUMNS && rewardsRemaining > 0; i++) {
       if (bricks[i][j].type == NORMAL) {
+        bricks[i][j].type = REWARD;
+        bricks[i][j].hits = 1;
+        rewardsRemaining--;
+      }
+    }
+  }
+  // Garantizar las recompensas de los niveles nuevos incluso en dificultad alta.
+  for (int j = BRICK_ROWS - 1; currentLevel >= 3 && j >= 0 && rewardsRemaining > 0; j--) {
+    for (int i = 0; i < BRICK_COLUMNS && rewardsRemaining > 0; i++) {
+      if (bricks[i][j].type == RESISTANT_2) {
         bricks[i][j].type = REWARD;
         bricks[i][j].hits = 1;
         rewardsRemaining--;
