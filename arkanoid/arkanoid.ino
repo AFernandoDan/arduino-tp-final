@@ -6,6 +6,7 @@
 #include "led.h"
 #include "niveles.h"
 #include "pantallas.h"
+#include "proyectiles.h"
 #include "record.h"
 #include "sonido.h"
 
@@ -58,12 +59,6 @@ ExtraBall extraBalls[2] = {};
 unsigned long multiballRemaining = 0;
 bool processingExtraBall = false;
 bool extraBallLost = false;
-const int MAX_PROJECTILES = 10;
-const int PROJECTILE_WIDTH = 3, PROJECTILE_HEIGHT = 8, PROJECTILE_SPEED = 5;
-struct Projectile {
-  bool active;
-  int x, y;
-};
 Projectile projectiles[MAX_PROJECTILES] = {};
 Capsule capsules[MAX_CAPSULES] = {};
 
@@ -794,67 +789,31 @@ void updateExtraBalls() {
 
 void fireLaser() {
   if (laserRemaining == 0 || laserShots == 0) return;
-  for (int i = 0; i < MAX_PROJECTILES; i++) {
-    if (!projectiles[i].active) {
-      projectiles[i] = { true, paddle_x + PADDLE_WIDTH / 2 - PROJECTILE_WIDTH / 2,
-                         paddle_y - PROJECTILE_HEIGHT };
-      playSound(SOUND_LASER);
-      laserShots--;
-      if (laserShots == 0) laserRemaining = 0;
-      drawHud();
-      return;
-    }
+  if (Proyectiles::disparar(projectiles, paddle_x, paddle_y, PADDLE_WIDTH)) {
+    playSound(SOUND_LASER);
+    laserShots--;
+    if (laserShots == 0) laserRemaining = 0;
+    drawHud();
   }
 }
 
 void drawProjectiles() {
-  for (int i = 0; i < MAX_PROJECTILES; i++) {
-    if (projectiles[i].active) {
-      tft.fillRect(projectiles[i].x, projectiles[i].y, PROJECTILE_WIDTH, PROJECTILE_HEIGHT, TFT_CYAN);
-    }
-  }
+  Proyectiles::dibujar(tft, projectiles);
 }
 
 void clearProjectiles() {
-  for (int i = 0; i < MAX_PROJECTILES; i++) {
-    if (projectiles[i].active) {
-      restoreCapsuleArea(projectiles[i].x, projectiles[i].y);
-      projectiles[i].active = false;
-    }
-  }
+  Proyectiles::limpiar(projectiles, restoreCapsuleArea);
+}
+
+void projectileHit(int x, int y) {
+  soundBrick(bricks[x][y].type);
+  hitBrick(x, y);
+  drawHud();
+  checkLevelCleared();
 }
 
 void updateProjectiles() {
-  for (int i = 0; i < MAX_PROJECTILES; i++) {
-    Projectile &shot = projectiles[i];
-    if (!shot.active) continue;
-    restoreCapsuleArea(shot.x, shot.y);
-    int previousY = shot.y;
-    shot.y -= PROJECTILE_SPEED;
-    if (shot.y < HUD_HEIGHT) {
-      shot.active = false;
-      continue;
-    }
-    bool hit = false;
-    for (int y = BRICK_ROWS - 1; y >= 0 && !hit; y--) {
-      for (int x = 0; x < BRICK_COLUMNS && !hit; x++) {
-        if (bricks[x][y].type == EMPTY) continue;
-        int bx = BRICK_OFFSET_X + x * (BRICK_WIDTH + BRICK_GAP);
-        int by = BRICK_OFFSET_Y + y * (BRICK_HEIGHT + BRICK_GAP);
-        if (shot.x < bx + BRICK_WIDTH && shot.x + PROJECTILE_WIDTH > bx &&
-            shot.y < by + BRICK_HEIGHT && previousY + PROJECTILE_HEIGHT > by) {
-          BrickType type = bricks[x][y].type;
-          soundBrick(type);
-          shot.active = false;
-          hitBrick(x, y);
-          drawHud();
-          checkLevelCleared();
-          hit = true;
-        }
-      }
-    }
-    if (game_over || levelCleared) return;
-  }
+  Proyectiles::actualizar(projectiles, bricks, game_over, levelCleared, restoreCapsuleArea, projectileHit);
 }
 
 void drawPaddle() {
