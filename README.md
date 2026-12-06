@@ -5,6 +5,15 @@ Juegos para **ESP32** con pantalla **TFT ILI9341 240x320 (SPI)**, **2 pulsadores
 - `arkanoid/`: Breakout (rompeladrillos).
 - `racing/`: carreras (esquivar autos) con música de fondo.
 
+## Organización de Arkanoid
+
+`arkanoid/arkanoid.ino` inicializa el juego y coordina las pantallas y mecánicas.
+Los módulos `.h` y `.cpp` de la misma carpeta separan botones, sonido, LED,
+récord, pantallas y HUD, niveles, ladrillos, cápsulas, poderes, pelota y
+proyectiles. Las constantes generales y los pines están en
+`arkanoid/configuracion.h`; los pines del display permanecen en
+`arkanoid/build_opt.h`.
+
 ## Hardware (común a ambos juegos)
 
 - Placa ESP32 (NodeMCU-32S / DOIT DevKit V1)
