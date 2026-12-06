@@ -66,6 +66,34 @@
       }
     },
     {
+      "type": "wokwi-rgb-led",
+      "id": "rgb",
+      "top": 330,
+      "left": 360,
+      "attrs": { "common": "anode" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "resRed",
+      "top": 380,
+      "left": 300,
+      "attrs": { "value": "330" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "resGreen",
+      "top": 410,
+      "left": 300,
+      "attrs": { "value": "330" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "resBlue",
+      "top": 440,
+      "left": 300,
+      "attrs": { "value": "330" }
+    },
+    {
       "type": "wokwi-buzzer",
       "id": "buzzer",
       "top": 180,
@@ -93,6 +121,13 @@
     ["btnAction:1.r", "esp32:GND.2", "black", []],
     ["btnPause:2.l", "esp32:D27", "red", []],
     ["btnPause:1.r", "esp32:GND.2", "black", []],
+    ["rgb:COM", "esp32:3V3", "red", []],
+    ["rgb:R", "resRed:1", "red", []],
+    ["resRed:2", "esp32:D13", "red", []],
+    ["rgb:G", "resGreen:1", "green", []],
+    ["resGreen:2", "esp32:D16", "green", []],
+    ["rgb:B", "resBlue:1", "blue", []],
+    ["resBlue:2", "esp32:D17", "blue", []],
     ["buzzer:2", "esp32:D25", "red", []],
     ["buzzer:1", "esp32:GND.2", "black", []]
   ],

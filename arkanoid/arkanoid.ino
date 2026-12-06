@@ -1,4 +1,5 @@
 #include <TFT_eSPI.h>
+#include <Preferences.h>
 
 // TFT_eSPI toma el controlador ILI9341 y los pines definidos en build_opt.h.
 TFT_eSPI tft = TFT_eSPI();
@@ -36,6 +37,7 @@ TFT_eSPI tft = TFT_eSPI();
 #define INITIAL_LIVES 3
 #define MAX_LIVES 5
 #define BRICK_POINTS 10
+#define LEVEL_TIME_MS 300000UL
 
 #define BTN_LEFT 32
 #define BTN_RIGHT 33
@@ -130,6 +132,11 @@ bool win = false;
 int lives = INITIAL_LIVES;
 int score = 0;
 int sessionRecord = 0;
+Preferences recordStorage;
+unsigned long levelTimeRemaining = LEVEL_TIME_MS;
+unsigned long levelClock = 0;
+int lastTimeBonus = 0;
+int finalDifficultyBonus = 0;
 bool waitingForLaunch = true;
 
 struct DebouncedButton {
@@ -313,6 +320,7 @@ void loadLevel();
 void drawMenuBorder();
 void drawOptionBox(int centerX, int y, int width, bool selected);
 void drawMenuHelp(const char *first, const char *second);
+void updateLevelTimer();
 void drawPaddle();
 void drawBall(float x, float y);
 void drawBrick(int x, int y);
@@ -323,6 +331,8 @@ void spawnCapsule(int x, int y);
 void updateCapsules();
 void drawCapsule(const Capsule &capsule);
 void restoreCapsuleArea(int x, int y);
+void restoreBallArea(int x, int y);
+void restoreArea(int x, int y, int width, int height);
 void updatePowerTimers();
 void activatePower(PowerType power);
 void clearPowers();
@@ -354,6 +364,11 @@ void setup() {
   tft.setRotation(1);
   tft.fillScreen(TFT_BLACK);
 
+  if (recordStorage.begin("arkanoid", true)) {
+    sessionRecord = recordStorage.getInt("record", 0);
+    recordStorage.end();
+    if (sessionRecord < 0) sessionRecord = 0;
+  }
   drawMainMenu();
 }
 
@@ -397,6 +412,7 @@ void loop() {
     }
   } else if (screen == PLAYING) {
     updatePowerTimers();
+    updateLevelTimer();
     if (btnPause.wasPressed()) {
       noTone(CONFIG_BUZZER_PIN);
       activeSound = nullptr;
@@ -415,7 +431,13 @@ void loop() {
     if (game_over) {
       clearCapsules();
       clearProjectiles();
-      if (score > sessionRecord) sessionRecord = score;
+      if (score > sessionRecord) {
+        sessionRecord = score;
+        if (recordStorage.begin("arkanoid", false)) {
+          recordStorage.putInt("record", sessionRecord);
+          recordStorage.end();
+        }
+      }
       endSelection = 0;
       screen = END_MENU;
       playSound(win ? SOUND_WIN : SOUND_LOSE);
@@ -438,6 +460,7 @@ void loop() {
         playSound(SOUND_RESUME);
         restoreGameScreen();
         powerClock = millis();
+        levelClock = millis();
       } else {
         confirmSelection = 1;
         screen = CONFIRM_MENU;
@@ -537,9 +560,11 @@ void drawLevelTransition() {
   tft.setTextColor(TFT_WHITE, TFT_BLACK);
   char text[32];
   snprintf(text, sizeof(text), "Nivel %d superado!", currentLevel + 1);
-  tft.drawCentreString(text, SCREEN_WIDTH / 2, 50, 4);
+  tft.drawCentreString(text, SCREEN_WIDTH / 2, 30, 4);
+  snprintf(text, sizeof(text), "Tiempo: +%d", lastTimeBonus);
+  tft.drawCentreString(text, SCREEN_WIDTH / 2, 70, 4);
   snprintf(text, sizeof(text), "Siguiente: nivel %d", currentLevel + 2);
-  tft.drawCentreString(text, SCREEN_WIDTH / 2, 100, 4);
+  tft.drawCentreString(text, SCREEN_WIDTH / 2, 110, 4);
   tft.drawCentreString("Accion: continuar", SCREEN_WIDTH / 2, 175, 4);
 }
 
@@ -667,7 +692,7 @@ void moveBall() {
     for (int i = 0; i < 2; i++) {
       if (extraBalls[i].active) {
         ExtraBall &other = extraBalls[i];
-        restoreCapsuleArea((int)other.previousX - BALL_SIZE, (int)other.previousY - BALL_SIZE);
+        restoreBallArea((int)other.previousX, (int)other.previousY);
         ball_x = other.x;
         ball_y = other.y;
         ball_speed_x = other.vx;
@@ -741,8 +766,7 @@ void drawGame() {
   tft.fillCircle((int)prev_ball_x, (int)prev_ball_y, BALL_SIZE, TFT_BLACK);
   for (int i = 0; i < 2; i++) {
     if (extraBalls[i].active) {
-      restoreCapsuleArea((int)extraBalls[i].previousX - BALL_SIZE,
-                         (int)extraBalls[i].previousY - BALL_SIZE);
+      restoreBallArea((int)extraBalls[i].previousX, (int)extraBalls[i].previousY);
     }
   }
   // Restaurar los ladrillos que quedaron debajo de la pelota anterior.
@@ -868,12 +892,27 @@ void checkLevelCleared() {
       if (type != EMPTY && type != INDESTRUCTIBLE) return;
     }
   }
+  updateLevelTimer();
+  lastTimeBonus = levelTimeRemaining / 1000;
+  score += lastTimeBonus;
   if (currentLevel + 1 == LEVEL_COUNT) {
+    const int difficultyBonuses[] = { 500, 1000, 1500 };
+    finalDifficultyBonus = difficultyBonuses[difficulty];
+    score += finalDifficultyBonus;
     win = true;
     game_over = true;
   } else {
     levelCleared = true;
   }
+}
+
+void updateLevelTimer() {
+  unsigned long now = millis();
+  unsigned long elapsed = now - levelClock;
+  levelClock = now;
+  unsigned long previousSeconds = levelTimeRemaining / 1000;
+  levelTimeRemaining = elapsed >= levelTimeRemaining ? 0 : levelTimeRemaining - elapsed;
+  if (previousSeconds != levelTimeRemaining / 1000) drawHud();
 }
 
 // Letras de 3x5 pixeles: E, R, L, V, +, C, D, M.
@@ -900,13 +939,21 @@ void drawCapsule(const Capsule &capsule) {
 }
 
 void restoreCapsuleArea(int x, int y) {
-  tft.fillRect(x, y, CAPSULE_WIDTH, CAPSULE_HEIGHT, TFT_BLACK);
+  restoreArea(x, y, CAPSULE_WIDTH, CAPSULE_HEIGHT);
+}
+
+void restoreBallArea(int x, int y) {
+  restoreArea(x - BALL_SIZE, y - BALL_SIZE, 2 * BALL_SIZE + 1, 2 * BALL_SIZE + 1);
+}
+
+void restoreArea(int x, int y, int width, int height) {
+  tft.fillRect(x, y, width, height, TFT_BLACK);
   for (int bx = 0; bx < BRICK_COLUMNS; bx++) {
     for (int by = 0; by < BRICK_ROWS; by++) {
       int left = BRICK_OFFSET_X + bx * (BRICK_WIDTH + BRICK_GAP);
       int top = BRICK_OFFSET_Y + by * (BRICK_HEIGHT + BRICK_GAP);
       if (bricks[bx][by].type != EMPTY && x < left + BRICK_WIDTH &&
-          x + CAPSULE_WIDTH > left && y < top + BRICK_HEIGHT && y + CAPSULE_HEIGHT > top) {
+          x + width > left && y < top + BRICK_HEIGHT && y + height > top) {
         drawBrick(bx, by);
       }
     }
@@ -1108,8 +1155,7 @@ void addExtraBall() {
 void clearExtraBalls() {
   for (int i = 0; i < 2; i++) {
     if (extraBalls[i].active) {
-      restoreCapsuleArea((int)extraBalls[i].previousX - BALL_SIZE,
-                         (int)extraBalls[i].previousY - BALL_SIZE);
+      restoreBallArea((int)extraBalls[i].previousX, (int)extraBalls[i].previousY);
       extraBalls[i].active = false;
     }
   }
@@ -1145,7 +1191,7 @@ void updateExtraBalls() {
       moveBall();
     }
     if (extraBallLost) {
-      restoreCapsuleArea((int)ball.previousX - BALL_SIZE, (int)ball.previousY - BALL_SIZE);
+      restoreBallArea((int)ball.previousX, (int)ball.previousY);
       ball.active = false;
     } else {
       ball.x = ball_x; ball.y = ball_y;
@@ -1239,7 +1285,9 @@ void drawBall(float x, float y) {
 
 void drawHud() {
   char text[40];
-  snprintf(text, sizeof(text), "P:%d V:%d N:%d", score, lives, currentLevel + 1);
+  unsigned long seconds = levelTimeRemaining / 1000;
+  snprintf(text, sizeof(text), "P:%d V:%d N:%d %lu:%02lu",
+           score, lives, currentLevel + 1, seconds / 60, seconds % 60);
   tft.fillRect(0, 0, SCREEN_WIDTH, HUD_HEIGHT, TFT_BLACK);
   tft.setTextSize(1);
   tft.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -1304,7 +1352,8 @@ void prepareBall() {
   paddle_y = PADDLE_Y;
   ball_x = paddle_x + PADDLE_WIDTH / 2.0f;
   ball_y = paddle_y - BALL_SIZE - 1;
-  float speed = DIFFICULTY_SPEED[difficulty] * (1.0f + 0.1f * currentLevel);
+  int speedLevel = min(currentLevel, 2);
+  float speed = DIFFICULTY_SPEED[difficulty] * (1.0f + 0.1f * speedLevel);
   ball_speed_x = speed;
   ball_speed_y = -speed;
   waitingForLaunch = true;
@@ -1332,6 +1381,14 @@ void showEndScreen() {
     tft.drawCentreString("Menu principal", SCREEN_WIDTH / 2, 145, 4);
   } else {
     tft.setTextColor(TFT_WHITE, TFT_BLACK);
+    char bonusText[48];
+    snprintf(bonusText, sizeof(bonusText), "Tiempo +%d  Dificultad +%d", lastTimeBonus, finalDifficultyBonus);
+    if (tft.fontsLoaded() & 0x0004) {
+      tft.drawCentreString(bonusText, SCREEN_WIDTH / 2, 110, 2);
+    } else {
+      snprintf(bonusText, sizeof(bonusText), "Bonus: +%d", lastTimeBonus + finalDifficultyBonus);
+      tft.drawCentreString(bonusText, SCREEN_WIDTH / 2, 110, 4);
+    }
     tft.drawCentreString("Volver al menu", SCREEN_WIDTH / 2, 145, 4);
   }
   tft.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -1344,6 +1401,8 @@ void resetGame() {
   win = false;
   lives = INITIAL_LIVES;
   score = 0;
+  lastTimeBonus = 0;
+  finalDifficultyBonus = 0;
   currentLevel = 0;
   ballRadius = DIFFICULTY_RADIUS[difficulty];
   loadLevel();
@@ -1351,6 +1410,7 @@ void resetGame() {
 
 void loadLevel() {
   ledEventActive = false;
+  levelTimeRemaining = LEVEL_TIME_MS;
   clearCapsules();
   clearProjectiles();
   clearPowers();
@@ -1460,6 +1520,7 @@ void loadLevel() {
   drawPaddle();
   drawBall(ball_x, ball_y);
   powerClock = millis();
+  levelClock = powerClock;
   for (int i = 0; i < MAX_CAPSULES; i++) {
     if (capsules[i].active) drawCapsule(capsules[i]);
   }
