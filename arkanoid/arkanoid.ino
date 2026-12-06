@@ -2,6 +2,7 @@
 #include "botones.h"
 #include "configuracion.h"
 #include "led.h"
+#include "pantallas.h"
 #include "record.h"
 #include "sonido.h"
 
@@ -137,9 +138,6 @@ void prepareBall();
 void drawDifficultyMenu();
 void drawLevelTransition();
 void loadLevel();
-void drawMenuBorder();
-void drawOptionBox(int centerX, int y, int width, bool selected);
-void drawMenuHelp(const char *first, const char *second);
 void updateLevelTimer();
 void drawPaddle();
 void drawBall(float x, float y);
@@ -183,6 +181,8 @@ void setup() {
   drawMainMenu();
 }
 
+bool updateScreens();
+
 void loop() {
   updateSound();
   btnLeft.update();
@@ -190,6 +190,12 @@ void loop() {
   btnAction.update();
   btnPause.update();
 
+  if (!updateScreens()) return;
+  updateLed(screen == PLAYING, screen == PAUSE_MENU || screen == CONFIRM_MENU);
+  delay(1);
+}
+
+bool updateScreens() {
   if (screen != PLAYING && btnAction.wasPressed()) playSound(SOUND_CONFIRM);
   if ((screen == DIFFICULTY_MENU || screen == CONFIRM_MENU) && btnPause.wasPressed()) playSound(SOUND_BACK);
 
@@ -231,7 +237,7 @@ void loop() {
       screen = PAUSE_MENU;
       updateLed(screen == PLAYING, screen == PAUSE_MENU || screen == CONFIRM_MENU);
       drawPauseMenu();
-      return;
+      return false;
     }
     handleGameplay();
     if (!game_over && !levelCleared) updateExtraBalls();
@@ -320,110 +326,27 @@ void loop() {
       }
     }
   }
-  updateLed(screen == PLAYING, screen == PAUSE_MENU || screen == CONFIRM_MENU);
-  delay(1);
+  return true;
 }
 
 void drawMainMenu() {
-  tft.fillScreen(TFT_BLACK);
-  drawMenuBorder();
-  tft.setTextFont(4);
-  tft.setTextSize(1);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  tft.drawCentreString("ARKANOID", SCREEN_WIDTH / 2, 8, 4);
-  char recordText[32];
-  snprintf(recordText, sizeof(recordText), "Record: %d", sessionRecord);
-  tft.drawCentreString(recordText, SCREEN_WIDTH / 2, 45, 4);
-  tft.setTextColor(mainSelection == 0 ? TFT_YELLOW : TFT_WHITE, TFT_BLACK);
-  drawOptionBox(SCREEN_WIDTH / 2, 82, 210, mainSelection == 0);
-  tft.drawCentreString("Jugar", SCREEN_WIDTH / 2, 85, 4);
-  tft.setTextColor(mainSelection == 1 ? TFT_YELLOW : TFT_WHITE, TFT_BLACK);
-  drawOptionBox(SCREEN_WIDTH / 2, 117, 210, mainSelection == 1);
-  tft.drawCentreString("Dificultad", SCREEN_WIDTH / 2, 120, 4);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  tft.drawCentreString(DIFFICULTY_NAMES[difficulty], SCREEN_WIDTH / 2, 155, 4);
-  drawMenuHelp("Izq/Der: elegir", "Accion: confirmar");
+  Pantallas::menuPrincipal(tft, mainSelection, sessionRecord, DIFFICULTY_NAMES[difficulty]);
 }
 
 void drawDifficultyMenu() {
-  tft.fillScreen(TFT_BLACK);
-  drawMenuBorder();
-  tft.setTextSize(1);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  tft.drawCentreString("Dificultad", SCREEN_WIDTH / 2, 20, 4);
-  for (int i = 0; i < 3; i++) {
-    tft.setTextColor(i == difficultySelection ? TFT_YELLOW : TFT_WHITE, TFT_BLACK);
-    drawOptionBox(SCREEN_WIDTH / 2, 62 + i * 32, 210, i == difficultySelection);
-    tft.drawCentreString(DIFFICULTY_NAMES[i], SCREEN_WIDTH / 2, 65 + i * 32, 4);
-  }
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  drawMenuHelp("Izq/Der: elegir  Accion: confirmar", "Pausa: cancelar");
+  Pantallas::dificultad(tft, difficultySelection, DIFFICULTY_NAMES);
 }
 
 void drawLevelTransition() {
-  tft.fillScreen(TFT_BLACK);
-  drawMenuBorder();
-  tft.setTextSize(1);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  char text[32];
-  snprintf(text, sizeof(text), "Nivel %d superado!", currentLevel + 1);
-  tft.drawCentreString(text, SCREEN_WIDTH / 2, 30, 4);
-  snprintf(text, sizeof(text), "Tiempo: +%d", lastTimeBonus);
-  tft.drawCentreString(text, SCREEN_WIDTH / 2, 70, 4);
-  snprintf(text, sizeof(text), "Siguiente: nivel %d", currentLevel + 2);
-  tft.drawCentreString(text, SCREEN_WIDTH / 2, 110, 4);
-  tft.drawCentreString("Accion: continuar", SCREEN_WIDTH / 2, 175, 4);
+  Pantallas::transicionNivel(tft, currentLevel, lastTimeBonus);
 }
 
 void drawPauseMenu() {
-  const char *options[] = { "Continuar", "Reiniciar", "Menu principal" };
-  tft.fillScreen(TFT_BLACK);
-  drawMenuBorder();
-  tft.setTextSize(1);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  tft.drawCentreString("PAUSA", SCREEN_WIDTH / 2, 30, 4);
-  for (int i = 0; i < 3; i++) {
-    tft.setTextColor(i == pauseSelection ? TFT_YELLOW : TFT_WHITE, TFT_BLACK);
-    drawOptionBox(SCREEN_WIDTH / 2, 77 + i * 32, 230, i == pauseSelection);
-    tft.drawCentreString(options[i], SCREEN_WIDTH / 2, 80 + i * 32, 4);
-  }
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  drawMenuHelp("Izq/Der: elegir", "Accion: confirmar");
+  Pantallas::pausa(tft, pauseSelection);
 }
 
 void drawConfirmation() {
-  tft.fillScreen(TFT_BLACK);
-  drawMenuBorder();
-  tft.setTextSize(1);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  tft.drawCentreString(pauseSelection == 1 ? "Reiniciar?" : "Volver al menu?", SCREEN_WIDTH / 2, 40, 4);
-  tft.drawCentreString("Perderas la partida", SCREEN_WIDTH / 2, 80, 4);
-  tft.setTextColor(confirmSelection == 0 ? TFT_YELLOW : TFT_WHITE, TFT_BLACK);
-  drawOptionBox(110, 127, 75, confirmSelection == 0);
-  tft.drawCentreString("Si", 110, 130, 4);
-  tft.setTextColor(confirmSelection == 1 ? TFT_YELLOW : TFT_WHITE, TFT_BLACK);
-  drawOptionBox(210, 127, 75, confirmSelection == 1);
-  tft.drawCentreString("No", 210, 130, 4);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  drawMenuHelp("Izq/Der: elegir  Accion: confirmar", "Pausa: cancelar");
-}
-
-void drawMenuBorder() {
-  tft.drawRect(2, 2, SCREEN_WIDTH - 4, SCREEN_HEIGHT - 4, TFT_WHITE);
-}
-
-void drawOptionBox(int centerX, int y, int width, bool selected) {
-  if (selected) tft.drawRect(centerX - width / 2, y, width, 30, TFT_YELLOW);
-}
-
-void drawMenuHelp(const char *first, const char *second) {
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  if (tft.fontsLoaded() & 0x0004) {
-    tft.drawCentreString(first, SCREEN_WIDTH / 2, 198, 2);
-    tft.drawCentreString(second, SCREEN_WIDTH / 2, 216, 2);
-  } else {
-    tft.drawCentreString(second, SCREEN_WIDTH / 2, 200, 4);
-  }
+  Pantallas::confirmacion(tft, pauseSelection, confirmSelection);
 }
 
 void restoreGameScreen() {
@@ -1167,39 +1090,7 @@ void prepareBall() {
 }
 
 void showEndScreen() {
-  tft.fillScreen(TFT_BLACK);
-  drawMenuBorder();
-  tft.setTextFont(4);
-  tft.setTextSize(1);
-  tft.setTextColor(win ? TFT_GREEN : TFT_RED, TFT_BLACK);
-  tft.drawCentreString(win ? "Ganaste!" : "Perdiste!", SCREEN_WIDTH / 2, 5, 4);
-  char resultText[40];
-  snprintf(resultText, sizeof(resultText), "Puntos: %d", score);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  tft.drawCentreString(resultText, SCREEN_WIDTH / 2, 38, 4);
-  snprintf(resultText, sizeof(resultText), "Record: %d", sessionRecord);
-  tft.drawCentreString(resultText, SCREEN_WIDTH / 2, 68, 4);
-  if (!win) {
-    tft.setTextColor(endSelection == 0 ? TFT_YELLOW : TFT_WHITE, TFT_BLACK);
-    drawOptionBox(SCREEN_WIDTH / 2, 107, 240, endSelection == 0);
-    tft.drawCentreString("Jugar de nuevo", SCREEN_WIDTH / 2, 110, 4);
-    tft.setTextColor(endSelection == 1 ? TFT_YELLOW : TFT_WHITE, TFT_BLACK);
-    drawOptionBox(SCREEN_WIDTH / 2, 142, 240, endSelection == 1);
-    tft.drawCentreString("Menu principal", SCREEN_WIDTH / 2, 145, 4);
-  } else {
-    tft.setTextColor(TFT_WHITE, TFT_BLACK);
-    char bonusText[48];
-    snprintf(bonusText, sizeof(bonusText), "Tiempo +%d  Dificultad +%d", lastTimeBonus, finalDifficultyBonus);
-    if (tft.fontsLoaded() & 0x0004) {
-      tft.drawCentreString(bonusText, SCREEN_WIDTH / 2, 110, 2);
-    } else {
-      snprintf(bonusText, sizeof(bonusText), "Bonus: +%d", lastTimeBonus + finalDifficultyBonus);
-      tft.drawCentreString(bonusText, SCREEN_WIDTH / 2, 110, 4);
-    }
-    tft.drawCentreString("Volver al menu", SCREEN_WIDTH / 2, 145, 4);
-  }
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  drawMenuHelp(win ? "" : "Izq/Der: elegir", "Accion: confirmar");
+  Pantallas::final(tft, win, score, sessionRecord, endSelection, lastTimeBonus, finalDifficultyBonus);
 }
 
 void resetGame() {
