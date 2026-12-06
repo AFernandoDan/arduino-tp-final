@@ -1,0 +1,17 @@
+#pragma once
+
+#include <Arduino.h>
+
+enum SoundEvent {
+  SOUND_NAV, SOUND_CONFIRM, SOUND_BACK, SOUND_PAUSE, SOUND_RESUME,
+  SOUND_IMPACT, SOUND_RESIST2, SOUND_RESIST3, SOUND_INDESTRUCTIBLE,
+  SOUND_REWARD, SOUND_EXPLOSION, SOUND_POSITIVE, SOUND_NEGATIVE,
+  SOUND_CATCH, SOUND_RELEASE, SOUND_LASER, SOUND_LIFE_GAIN, SOUND_LIFE_LOSS,
+  SOUND_START, SOUND_LEVEL, SOUND_WIN, SOUND_LOSE
+};
+
+void buzzerInit();
+void playSound(SoundEvent event);
+void updateSound();
+void stopSound();
+void buzzerImpact();

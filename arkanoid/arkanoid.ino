@@ -1,5 +1,8 @@
 #include <TFT_eSPI.h>
 #include <Preferences.h>
+#include "botones.h"
+#include "led.h"
+#include "sonido.h"
 
 // TFT_eSPI toma el controlador ILI9341 y los pines definidos en build_opt.h.
 TFT_eSPI tft = TFT_eSPI();
@@ -17,7 +20,6 @@ TFT_eSPI tft = TFT_eSPI();
 // ======================= Configuración =======================
 #define CONFIG_BALL_SPEED_BASE   2.0f   // Velocidad base de la pelota (px/frame)
 #define CONFIG_PADDLE_SPEED      6      // Velocidad de la paleta / tabla deslizante
-#define CONFIG_BUZZER_PIN        25     // GPIO del buzzer de impacto
 #define CONFIG_BUZZER_FREQ       2700   // Frecuencia del beep (Hz) - cercana a la resonancia
 #define CONFIG_BUZZER_MS         40     // Duración del beep (ms)
 // =============================================================
@@ -43,10 +45,6 @@ TFT_eSPI tft = TFT_eSPI();
 #define BTN_RIGHT 33
 #define BTN_ACTION 26
 #define BTN_PAUSE 27
-#define LED_RED_PIN 13
-#define LED_GREEN_PIN 16
-#define LED_BLUE_PIN 17
-#define DEBOUNCE_MS 20
 
 const uint16_t BRICK_COLORS[BRICK_ROWS] = {
   TFT_RED, TFT_GREEN, TFT_BLUE, TFT_PURPLE, TFT_MAGENTA
@@ -139,41 +137,6 @@ int lastTimeBonus = 0;
 int finalDifficultyBonus = 0;
 bool waitingForLaunch = true;
 
-struct DebouncedButton {
-  uint8_t pin;
-  bool lastRaw;
-  bool stable;
-  bool pressedEvent;
-  unsigned long lastChange;
-
-  void begin(uint8_t p) {
-    pin = p;
-    pinMode(pin, INPUT_PULLUP);
-    lastRaw = digitalRead(pin);
-    stable = lastRaw;
-    pressedEvent = false;
-    lastChange = millis();
-  }
-
-  // Pressed when the pin is LOW (button wired to GND, INPUT_PULLUP).
-  void update() {
-    bool raw = digitalRead(pin);
-    unsigned long now = millis();
-    if (raw != lastRaw) {
-      lastChange = now;
-      lastRaw = raw;
-    }
-    pressedEvent = false;
-    if (now - lastChange >= DEBOUNCE_MS) {
-      pressedEvent = stable == HIGH && lastRaw == LOW;
-      stable = lastRaw;
-    }
-  }
-
-  bool isPressed() { return stable == LOW; }
-  bool wasPressed() { return pressedEvent; }
-};
-
 DebouncedButton btnLeft;
 DebouncedButton btnRight;
 DebouncedButton btnAction;
@@ -185,113 +148,6 @@ int mainSelection = 0;
 int pauseSelection = 0;
 int confirmSelection = 1; // No
 int endSelection = 0;
-
-enum LedColor { LED_OFF, LED_WHITE, LED_RED, LED_GREEN, LED_BLUE, LED_PURPLE, LED_YELLOW };
-LedColor ledEventColor = LED_OFF;
-unsigned long ledEventStarted = 0;
-bool ledEventActive = false;
-
-void setLedColor(LedColor color) {
-  bool red = color == LED_RED || color == LED_PURPLE || color == LED_YELLOW || color == LED_WHITE;
-  bool green = color == LED_GREEN || color == LED_YELLOW || color == LED_WHITE;
-  bool blue = color == LED_BLUE || color == LED_PURPLE || color == LED_WHITE;
-  // Anodo comun: LOW enciende el canal.
-  digitalWrite(LED_RED_PIN, red ? LOW : HIGH);
-  digitalWrite(LED_GREEN_PIN, green ? LOW : HIGH);
-  digitalWrite(LED_BLUE_PIN, blue ? LOW : HIGH);
-}
-
-void showLedEvent(LedColor color) {
-  ledEventColor = color;
-  ledEventStarted = millis();
-  ledEventActive = true;
-  setLedColor(color);
-}
-
-void updateLed() {
-  if (screen == PAUSE_MENU || screen == CONFIRM_MENU) {
-    setLedColor(LED_YELLOW);
-  } else if (screen != PLAYING) {
-    ledEventActive = false;
-    setLedColor(LED_OFF);
-  } else {
-    if (ledEventActive && millis() - ledEventStarted >= 2000) ledEventActive = false;
-    setLedColor(ledEventActive ? ledEventColor : LED_WHITE);
-  }
-}
-
-void buzzerInit() {
-  pinMode(CONFIG_BUZZER_PIN, OUTPUT);
-  digitalWrite(CONFIG_BUZZER_PIN, LOW);
-}
-
-struct SoundNote { uint16_t frequency, duration; };
-struct SoundPattern { const SoundNote *notes; uint8_t count, priority; };
-enum SoundEvent {
-  SOUND_NAV, SOUND_CONFIRM, SOUND_BACK, SOUND_PAUSE, SOUND_RESUME,
-  SOUND_IMPACT, SOUND_RESIST2, SOUND_RESIST3, SOUND_INDESTRUCTIBLE,
-  SOUND_REWARD, SOUND_EXPLOSION, SOUND_POSITIVE, SOUND_NEGATIVE,
-  SOUND_CATCH, SOUND_RELEASE, SOUND_LASER, SOUND_LIFE_GAIN, SOUND_LIFE_LOSS,
-  SOUND_START, SOUND_LEVEL, SOUND_WIN, SOUND_LOSE
-};
-const SoundNote sndNav[] = {{1800, 35}};
-const SoundNote sndConfirm[] = {{1900, 45}, {2400, 55}};
-const SoundNote sndBack[] = {{1700, 45}, {1200, 55}};
-const SoundNote sndPause[] = {{1400, 65}, {950, 80}};
-const SoundNote sndResume[] = {{950, 65}, {1500, 80}};
-const SoundNote sndImpact[] = {{2700, 40}};
-const SoundNote sndResist2[] = {{1800, 70}};
-const SoundNote sndResist3[] = {{1400, 70}};
-const SoundNote sndIndestructible[] = {{1000, 45}, {1200, 45}};
-const SoundNote sndReward[] = {{2200, 45}, {2700, 45}};
-const SoundNote sndExplosion[] = {{700, 80}, {450, 100}};
-const SoundNote sndPositive[] = {{1700, 55}, {2400, 70}};
-const SoundNote sndNegative[] = {{2000, 55}, {1100, 70}};
-const SoundNote sndCatch[] = {{1500, 45}, {1100, 60}};
-const SoundNote sndRelease[] = {{1300, 40}, {2000, 50}};
-const SoundNote sndLaser[] = {{3000, 35}};
-const SoundNote sndLifeGain[] = {{1800, 70}, {2400, 70}, {3000, 100}};
-const SoundNote sndLifeLoss[] = {{900, 90}, {650, 120}, {450, 150}};
-const SoundNote sndStart[] = {{1300, 80}, {1700, 80}, {2200, 110}};
-const SoundNote sndLevel[] = {{1600, 70}, {2100, 70}, {2600, 100}};
-const SoundNote sndWin[] = {{1600, 100}, {2000, 100}, {2500, 100}, {3200, 180}};
-const SoundNote sndLose[] = {{1600, 120}, {1200, 120}, {800, 120}, {500, 180}};
-#define SOUND_PATTERN(name, priority) { name, (uint8_t)(sizeof(name) / sizeof(name[0])), priority }
-const SoundPattern SOUND_PATTERNS[] = {
-  SOUND_PATTERN(sndNav, 1), SOUND_PATTERN(sndConfirm, 1), SOUND_PATTERN(sndBack, 1),
-  SOUND_PATTERN(sndPause, 2), SOUND_PATTERN(sndResume, 2), SOUND_PATTERN(sndImpact, 1),
-  SOUND_PATTERN(sndResist2, 1), SOUND_PATTERN(sndResist3, 1), SOUND_PATTERN(sndIndestructible, 1),
-  SOUND_PATTERN(sndReward, 1), SOUND_PATTERN(sndExplosion, 3), SOUND_PATTERN(sndPositive, 2),
-  SOUND_PATTERN(sndNegative, 2), SOUND_PATTERN(sndCatch, 2), SOUND_PATTERN(sndRelease, 2),
-  SOUND_PATTERN(sndLaser, 2), SOUND_PATTERN(sndLifeGain, 4), SOUND_PATTERN(sndLifeLoss, 4),
-  SOUND_PATTERN(sndStart, 2), SOUND_PATTERN(sndLevel, 3), SOUND_PATTERN(sndWin, 5), SOUND_PATTERN(sndLose, 5)
-};
-const SoundPattern *activeSound = nullptr;
-uint8_t soundNoteIndex = 0;
-unsigned long soundNoteStarted = 0;
-
-void playSound(uint8_t event) {
-  const SoundPattern &pattern = SOUND_PATTERNS[event];
-  if (activeSound && pattern.priority < activeSound->priority) return;
-  activeSound = &pattern;
-  soundNoteIndex = 0;
-  soundNoteStarted = millis();
-  tone(CONFIG_BUZZER_PIN, pattern.notes[0].frequency);
-}
-
-void updateSound() {
-  if (!activeSound || millis() - soundNoteStarted < activeSound->notes[soundNoteIndex].duration) return;
-  soundNoteIndex++;
-  if (soundNoteIndex >= activeSound->count) {
-    noTone(CONFIG_BUZZER_PIN);
-    activeSound = nullptr;
-  } else {
-    soundNoteStarted = millis();
-    tone(CONFIG_BUZZER_PIN, activeSound->notes[soundNoteIndex].frequency);
-  }
-}
-
-void buzzerImpact() { playSound(SOUND_IMPACT); }
 
 void soundBrick(BrickType type) {
   if (type == EXPLOSIVE) playSound(SOUND_EXPLOSION);
@@ -347,12 +203,7 @@ void clearExtraBalls();
 void addExtraBall();
 
 void setup() {
-  digitalWrite(LED_RED_PIN, HIGH);
-  digitalWrite(LED_GREEN_PIN, HIGH);
-  digitalWrite(LED_BLUE_PIN, HIGH);
-  pinMode(LED_RED_PIN, OUTPUT);
-  pinMode(LED_GREEN_PIN, OUTPUT);
-  pinMode(LED_BLUE_PIN, OUTPUT);
+  ledInit();
   btnLeft.begin(BTN_LEFT);
   btnRight.begin(BTN_RIGHT);
   btnAction.begin(BTN_ACTION);
@@ -414,12 +265,11 @@ void loop() {
     updatePowerTimers();
     updateLevelTimer();
     if (btnPause.wasPressed()) {
-      noTone(CONFIG_BUZZER_PIN);
-      activeSound = nullptr;
+      stopSound();
       playSound(SOUND_PAUSE);
       pauseSelection = 0;
       screen = PAUSE_MENU;
-      updateLed();
+      updateLed(screen == PLAYING, screen == PAUSE_MENU || screen == CONFIRM_MENU);
       drawPauseMenu();
       return;
     }
@@ -513,7 +363,7 @@ void loop() {
       }
     }
   }
-  updateLed();
+  updateLed(screen == PLAYING, screen == PAUSE_MENU || screen == CONFIRM_MENU);
   delay(1);
 }
 
@@ -1409,7 +1259,7 @@ void resetGame() {
 }
 
 void loadLevel() {
-  ledEventActive = false;
+  clearLedEvent();
   levelTimeRemaining = LEVEL_TIME_MS;
   clearCapsules();
   clearProjectiles();
