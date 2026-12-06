@@ -6,6 +6,8 @@
 #include "led.h"
 #include "niveles.h"
 #include "pantallas.h"
+#include "pelota.h"
+#include "poderes.h"
 #include "proyectiles.h"
 #include "record.h"
 #include "sonido.h"
@@ -38,11 +40,6 @@ int prevPaddleWidth = BASE_PADDLE_WIDTH;
 Brick bricks[BRICK_COLUMNS][BRICK_ROWS];
 int lastBrickX = -1, lastBrickY = -1;
 
-const unsigned long POWER_DURATION_MS = 10000;
-struct TimedPower {
-  uint8_t stacks;
-  unsigned long remaining;
-};
 TimedPower timedPowers[4] = {};
 unsigned long powerClock = 0;
 unsigned long catchRemaining = 0, laserRemaining = 0;
@@ -50,11 +47,6 @@ int laserShots = 0;
 unsigned long laserHudClock = 0;
 bool ballCaught = false;
 float caughtOffset = 0;
-struct ExtraBall {
-  bool active, caught;
-  float x, y, vx, vy, previousX, previousY, offset;
-  int lastX, lastY;
-};
 ExtraBall extraBalls[2] = {};
 unsigned long multiballRemaining = 0;
 bool processingExtraBall = false;
@@ -125,7 +117,6 @@ void restoreArea(int x, int y, int width, int height);
 void updatePowerTimers();
 void activatePower(PowerType power);
 void clearPowers();
-void applyPowerChanges(int previousSpeedStacks);
 void fireLaser();
 void updateProjectiles();
 void clearProjectiles();
@@ -134,6 +125,21 @@ void updateExtraBalls();
 void drawExtraBalls();
 void clearExtraBalls();
 void addExtraBall();
+
+void lifeGainSound() { playSound(SOUND_LIFE_GAIN); }
+
+PowerContext powers = {
+  timedPowers, powerClock, catchRemaining, laserRemaining, laserHudClock, multiballRemaining,
+  laserShots, paddle_x, paddleWidth, lives, ball_speed_x, ball_speed_y, ballCaught, extraBalls,
+  addExtraBall, clearExtraBalls, drawHud, lifeGainSound
+};
+
+ExtraBallContext extraBallContext = {
+  extraBalls, ball_x, ball_y, ball_speed_x, ball_speed_y, caughtOffset,
+  ballCaught, processingExtraBall, extraBallLost, lastBrickX, lastBrickY,
+  paddle_x, paddle_y, paddleWidth, ballRadius, game_over, levelCleared,
+  moveBall, restoreBallArea
+};
 
 void setup() {
   ledInit();
@@ -373,18 +379,7 @@ void handleGameplay() {
 }
 
 void moveBall() {
-  ball_x += ball_speed_x;
-  ball_y += ball_speed_y;
-
-  if (ball_x - BALL_SIZE < FIELD_EDGE || ball_x + BALL_SIZE >= SCREEN_WIDTH - FIELD_EDGE) {
-    ball_x = constrain(ball_x, (float)(FIELD_EDGE + BALL_SIZE),
-                       (float)(SCREEN_WIDTH - FIELD_EDGE - BALL_SIZE - 1));
-    ball_speed_x = -ball_speed_x;
-  }
-  if (ball_y - BALL_SIZE < HUD_HEIGHT) {
-    ball_y = HUD_HEIGHT + BALL_SIZE;
-    ball_speed_y = -ball_speed_y;
-  }
+  Pelota::avanzar(ball_x, ball_y, ball_speed_x, ball_speed_y, BALL_SIZE);
   if (ball_y + BALL_SIZE > SCREEN_HEIGHT) {
     if (processingExtraBall) {
       extraBallLost = true;
@@ -422,17 +417,8 @@ void moveBall() {
     return;
   }
 
-  if (ball_speed_y > 0 && ball_x + BALL_SIZE >= paddle_x &&
-      ball_x - BALL_SIZE <= paddle_x + PADDLE_WIDTH &&
-      ball_y + BALL_SIZE >= paddle_y &&
-      ball_y - BALL_SIZE <= paddle_y + PADDLE_HEIGHT) {
-    float relativeIntersectX = ball_x - (paddle_x + PADDLE_WIDTH / 2.0);
-    relativeIntersectX = constrain(relativeIntersectX, -PADDLE_WIDTH / 2.0f, PADDLE_WIDTH / 2.0f);
-    float angle = (PI / 4.0) * (relativeIntersectX / (PADDLE_WIDTH / 2.0));
-    ball_y = paddle_y - BALL_SIZE;
-    float magnitude = sqrt(ball_speed_x * ball_speed_x + ball_speed_y * ball_speed_y);
-    ball_speed_x = sin(angle) * magnitude;
-    ball_speed_y = -cos(angle) * magnitude;
+  if (Pelota::rebotarPaleta(ball_x, ball_y, ball_speed_x, ball_speed_y, BALL_SIZE,
+                            paddle_x, paddle_y, PADDLE_WIDTH)) {
     if (catchRemaining > 0) {
       ballCaught = true;
       playSound(SOUND_CATCH);
@@ -590,201 +576,33 @@ void updateCapsules() {
   Capsulas::actualizar(capsules, paddle_x, paddle_y, paddleWidth, restoreCapsuleArea, collectCapsule);
 }
 
-void applyPowerChanges(int previousSpeedStacks) {
-  int widthStacks = (int)timedPowers[EXPAND].stacks - (int)timedPowers[SHRINK].stacks;
-  int newWidth = (int)roundf(BASE_PADDLE_WIDTH * (1.0f + 0.1f * widthStacks));
-  if (newWidth != paddleWidth) {
-    paddle_x += (paddleWidth - newWidth) / 2;
-    paddleWidth = newWidth;
-    paddle_x = constrain(paddle_x, FIELD_EDGE, SCREEN_WIDTH - FIELD_EDGE - paddleWidth);
-  }
-
-  int speedStacks = (int)timedPowers[FAST].stacks - (int)timedPowers[SLOW].stacks;
-  float previousFactor = 1.0f + 0.1f * previousSpeedStacks;
-  float newFactor = 1.0f + 0.1f * speedStacks;
-  ball_speed_x *= newFactor / previousFactor;
-  ball_speed_y *= newFactor / previousFactor;
-  for (int i = 0; i < 2; i++) {
-    if (extraBalls[i].active) {
-      extraBalls[i].vx *= newFactor / previousFactor;
-      extraBalls[i].vy *= newFactor / previousFactor;
-    }
-  }
-}
-
 void activatePower(PowerType power) {
-  if (power == MULTIBALL) {
-    multiballRemaining = POWER_DURATION_MS;
-    addExtraBall();
-    drawHud();
-    return;
-  }
-  if (power == CATCH) {
-    catchRemaining = POWER_DURATION_MS;
-    drawHud();
-    return;
-  }
-  if (power == LASER) {
-    laserRemaining = POWER_DURATION_MS;
-    laserShots = 10;
-    drawHud();
-    return;
-  }
-  if (power == EXTRA_LIFE) {
-    if (lives < MAX_LIVES) {
-      lives++;
-      drawHud();
-      playSound(SOUND_LIFE_GAIN);
-    }
-    return;
-  }
-  if (power != EXPAND && power != SHRINK && power != SLOW && power != FAST) return;
-  int previousSpeedStacks = (int)timedPowers[FAST].stacks - (int)timedPowers[SLOW].stacks;
-  TimedPower &effect = timedPowers[power];
-  if (effect.stacks < 2) effect.stacks++;
-  effect.remaining = POWER_DURATION_MS;
-  applyPowerChanges(previousSpeedStacks);
-  drawHud();
+  powers.activatePower(power);
 }
 
 void updatePowerTimers() {
-  unsigned long now = millis();
-  unsigned long elapsed = now - powerClock;
-  powerClock = now;
-  bool hadPowers = catchRemaining || laserRemaining || multiballRemaining;
-  for (int i = 0; i < 4; i++) hadPowers = hadPowers || timedPowers[i].remaining;
-  if (multiballRemaining > 0) {
-    if (elapsed >= multiballRemaining) {
-      multiballRemaining = 0;
-      clearExtraBalls();
-    } else multiballRemaining -= elapsed;
-  }
-  if (catchRemaining > 0) {
-    if (elapsed >= catchRemaining) {
-      catchRemaining = 0;
-      ballCaught = false;
-      for (int i = 0; i < 2; i++) extraBalls[i].caught = false;
-    } else catchRemaining -= elapsed;
-  }
-  if (laserRemaining > 0) {
-    if (elapsed >= laserRemaining) {
-      laserRemaining = 0;
-      laserShots = 0;
-      drawHud();
-    } else laserRemaining -= elapsed;
-  }
-  int previousSpeedStacks = (int)timedPowers[FAST].stacks - (int)timedPowers[SLOW].stacks;
-  bool changed = false;
-  for (int i = 0; i < 4; i++) {
-    TimedPower &effect = timedPowers[i];
-    if (!effect.stacks) continue;
-    if (elapsed >= effect.remaining) {
-      effect.stacks = 0;
-      effect.remaining = 0;
-      changed = true;
-    } else {
-      effect.remaining -= elapsed;
-    }
-  }
-  if (changed) applyPowerChanges(previousSpeedStacks);
-  bool hasPowers = catchRemaining || laserRemaining || multiballRemaining;
-  for (int i = 0; i < 4; i++) hasPowers = hasPowers || timedPowers[i].remaining;
-  if (hadPowers && (now - laserHudClock >= 200 || !hasPowers || changed)) {
-    laserHudClock = now;
-    drawHud();
-  }
+  powers.updatePowerTimers();
 }
 
 void clearPowers() {
-  clearExtraBalls();
-  multiballRemaining = 0;
-  catchRemaining = 0;
-  laserRemaining = 0;
-  laserShots = 0;
-  ballCaught = false;
-  int previousSpeedStacks = (int)timedPowers[FAST].stacks - (int)timedPowers[SLOW].stacks;
-  for (int i = 0; i < 4; i++) {
-    timedPowers[i].stacks = 0;
-    timedPowers[i].remaining = 0;
-  }
-  applyPowerChanges(previousSpeedStacks);
+  powers.clearPowers();
 }
 
 void addExtraBall() {
-  for (int i = 0; i < 2; i++) {
-    if (!extraBalls[i].active) {
-      ExtraBall &ball = extraBalls[i];
-      ball.active = true;
-      ball.caught = ballCaught || waitingForLaunch;
-      ball.offset = ball_x - paddle_x;
-      ball.x = ball.previousX = ball_x;
-      ball.y = ball.previousY = ball_y;
-      ball.vx = -ball_speed_x;
-      ball.vy = ball_speed_y;
-      if (fabsf(ball.vx) < 0.1f) {
-        ball.vx = (i == 0 ? 1.0f : -1.0f) * fabsf(ball.vy) * 0.5f;
-      }
-      ball.lastX = lastBrickX;
-      ball.lastY = lastBrickY;
-      return;
-    }
-  }
+  Pelota::agregarExtra(extraBalls, ball_x, ball_y, ball_speed_x, ball_speed_y,
+                       ballCaught, waitingForLaunch, paddle_x, lastBrickX, lastBrickY);
 }
 
 void clearExtraBalls() {
-  for (int i = 0; i < 2; i++) {
-    if (extraBalls[i].active) {
-      restoreBallArea((int)extraBalls[i].previousX, (int)extraBalls[i].previousY);
-      extraBalls[i].active = false;
-    }
-  }
+  Pelota::limpiarExtras(extraBalls, restoreBallArea);
 }
 
 void drawExtraBalls() {
-  for (int i = 0; i < 2; i++) {
-    if (extraBalls[i].active) {
-      drawBall(extraBalls[i].x, extraBalls[i].y);
-    }
-  }
+  Pelota::dibujarExtras(extraBalls, drawBall);
 }
 
 void updateExtraBalls() {
-  float mainX = ball_x, mainY = ball_y, mainVx = ball_speed_x, mainVy = ball_speed_y;
-  float mainOffset = caughtOffset;
-  bool mainCaught = ballCaught;
-  int mainLastX = lastBrickX, mainLastY = lastBrickY;
-  processingExtraBall = true;
-  for (int i = 0; i < 2; i++) {
-    ExtraBall &ball = extraBalls[i];
-    if (!ball.active) continue;
-    ball_x = ball.x; ball_y = ball.y;
-    ball_speed_x = ball.vx; ball_speed_y = ball.vy;
-    ballCaught = ball.caught; caughtOffset = ball.offset;
-    lastBrickX = ball.lastX; lastBrickY = ball.lastY;
-    extraBallLost = false;
-    if (ballCaught) {
-      caughtOffset = constrain(caughtOffset, 0.0f, (float)PADDLE_WIDTH);
-      ball_x = paddle_x + caughtOffset;
-      ball_y = paddle_y - BALL_SIZE - 1;
-    } else {
-      moveBall();
-    }
-    if (extraBallLost) {
-      restoreBallArea((int)ball.previousX, (int)ball.previousY);
-      ball.active = false;
-    } else {
-      ball.x = ball_x; ball.y = ball_y;
-      ball.vx = ball_speed_x; ball.vy = ball_speed_y;
-      ball.caught = ballCaught; ball.offset = caughtOffset;
-      ball.lastX = lastBrickX; ball.lastY = lastBrickY;
-    }
-    if (game_over || levelCleared) break;
-  }
-  processingExtraBall = false;
-  ball_x = mainX; ball_y = mainY;
-  ball_speed_x = mainVx; ball_speed_y = mainVy;
-  ballCaught = mainCaught; caughtOffset = mainOffset;
-  lastBrickX = mainLastX; lastBrickY = mainLastY;
+  Pelota::actualizarExtras(extraBallContext);
 }
 
 void fireLaser() {
