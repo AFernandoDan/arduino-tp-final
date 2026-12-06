@@ -1,6 +1,8 @@
 #include <TFT_eSPI.h>
 #include "botones.h"
+#include "capsulas.h"
 #include "configuracion.h"
+#include "ladrillos.h"
 #include "led.h"
 #include "niveles.h"
 #include "pantallas.h"
@@ -12,10 +14,6 @@ TFT_eSPI tft = TFT_eSPI();
 
 #define PADDLE_WIDTH paddleWidth
 #define BALL_SIZE ballRadius
-
-const uint16_t BRICK_COLORS[BRICK_ROWS] = {
-  TFT_RED, TFT_GREEN, TFT_BLUE, TFT_PURPLE, TFT_MAGENTA
-};
 
 const float DIFFICULTY_SPEED[] = { 1.6f, 2.0f, 2.4f };
 const int DIFFICULTY_RADIUS[] = { 7, 6, 5 };
@@ -39,7 +37,6 @@ int prevPaddleWidth = BASE_PADDLE_WIDTH;
 Brick bricks[BRICK_COLUMNS][BRICK_ROWS];
 int lastBrickX = -1, lastBrickY = -1;
 
-enum PowerType { EXPAND, SHRINK, SLOW, FAST, EXTRA_LIFE, CATCH, LASER, MULTIBALL, POWER_COUNT };
 const unsigned long POWER_DURATION_MS = 10000;
 struct TimedPower {
   uint8_t stacks;
@@ -68,14 +65,6 @@ struct Projectile {
   int x, y;
 };
 Projectile projectiles[MAX_PROJECTILES] = {};
-const int MAX_CAPSULES = BRICK_COLUMNS * BRICK_ROWS;
-const int CAPSULE_WIDTH = 18;
-const int CAPSULE_HEIGHT = 14;
-struct Capsule {
-  bool active;
-  float x, y;
-  PowerType power;
-};
 Capsule capsules[MAX_CAPSULES] = {};
 
 bool game_over = false;
@@ -534,81 +523,15 @@ void drawBricks() {
 }
 
 void drawBrick(int x, int y) {
-  Brick &brick = bricks[x][y];
-  int bx = BRICK_OFFSET_X + x * (BRICK_WIDTH + BRICK_GAP);
-  int by = BRICK_OFFSET_Y + y * (BRICK_HEIGHT + BRICK_GAP);
-  uint16_t color = TFT_BLACK;
-  if (brick.type == NORMAL) color = BRICK_COLORS[y];
-  else if (brick.type == INDESTRUCTIBLE) color = tft.color565(75, 75, 75);
-  else if (brick.type == EXPLOSIVE) color = TFT_ORANGE;
-  else if (brick.type == REWARD) color = tft.color565(0, 135, 155);
-  else if (brick.type != EMPTY) {
-    color = brick.hits == 3 ? tft.color565(100, 120, 145) :
-            brick.hits == 2 ? tft.color565(190, 105, 40) : tft.color565(110, 55, 20);
-  }
-  tft.fillRect(bx, by, BRICK_WIDTH, BRICK_HEIGHT, color);
-  if (brick.type != EMPTY) {
-    tft.drawFastHLine(bx + 1, by + 1, BRICK_WIDTH - 2, TFT_WHITE);
-    tft.drawFastHLine(bx + 1, by + BRICK_HEIGHT - 2, BRICK_WIDTH - 2, TFT_DARKGREY);
-  }
-  if (brick.type == INDESTRUCTIBLE) {
-    tft.drawLine(bx + 4, by + 3, bx + BRICK_WIDTH - 5, by + BRICK_HEIGHT - 4, TFT_WHITE);
-    tft.drawLine(bx + 4, by + BRICK_HEIGHT - 4, bx + BRICK_WIDTH - 5, by + 3, TFT_WHITE);
-  } else if (brick.type == EXPLOSIVE) {
-    tft.drawLine(bx + BRICK_WIDTH / 2, by + 2, bx + BRICK_WIDTH / 2, by + BRICK_HEIGHT - 3, TFT_BLACK);
-    tft.drawLine(bx + BRICK_WIDTH / 2 - 5, by + BRICK_HEIGHT / 2,
-                 bx + BRICK_WIDTH / 2 + 5, by + BRICK_HEIGHT / 2, TFT_BLACK);
-  } else if (brick.type == REWARD) {
-    int cx = bx + BRICK_WIDTH / 2;
-    tft.drawLine(cx - 3, by + 3, cx + 3, by + 3, TFT_WHITE);
-    tft.drawLine(cx + 3, by + 3, cx + 3, by + 5, TFT_WHITE);
-    tft.drawLine(cx, by + 6, cx + 3, by + 5, TFT_WHITE);
-    tft.drawPixel(cx, by + 8, TFT_WHITE);
-    tft.fillRect(cx, by + 10, 2, 2, TFT_WHITE);
-  } else if (brick.type == RESISTANT_2 || brick.type == RESISTANT_3) {
-    if (brick.hits >= 2) {
-      tft.fillCircle(bx + 4, by + 4, 2, TFT_WHITE);
-      tft.fillCircle(bx + BRICK_WIDTH - 5, by + BRICK_HEIGHT - 5, 2, TFT_WHITE);
-    }
-    if (brick.hits == 3) {
-      tft.fillCircle(bx + BRICK_WIDTH - 5, by + 4, 2, TFT_WHITE);
-      tft.fillCircle(bx + 4, by + BRICK_HEIGHT - 5, 2, TFT_WHITE);
-    }
-    if (brick.hits == 1) {
-      tft.fillRect(bx + BRICK_WIDTH / 2 - 3, by + BRICK_HEIGHT / 2 - 1, 7, 3, TFT_WHITE);
-    }
-  }
+  Ladrillos::dibujar(tft, bricks[x][y], x, y);
 }
 
 void hitBrick(int x, int y) {
-  if (x < 0 || x >= BRICK_COLUMNS || y < 0 || y >= BRICK_ROWS) return;
-  Brick &brick = bricks[x][y];
-  BrickType type = brick.type;
-  if (type == EMPTY || type == INDESTRUCTIBLE) return;
-  if (--brick.hits > 0) {
-    drawBrick(x, y);
-    return;
-  }
-  brick.type = EMPTY; // Marcar antes de propagar evita ciclos y puntos duplicados.
-  score += (type == NORMAL || type == REWARD) ? 10 : type == RESISTANT_3 ? 30 : 20;
-  drawBrick(x, y);
-  if (type == REWARD || (type == NORMAL && random(100) < 35)) spawnCapsule(x, y);
-  if (type == EXPLOSIVE) {
-    for (int dx = -1; dx <= 1; dx++) {
-      for (int dy = -1; dy <= 1; dy++) {
-        if (dx != 0 || dy != 0) hitBrick(x + dx, y + dy);
-      }
-    }
-  }
+  Ladrillos::golpear(bricks, x, y, score, drawBrick, spawnCapsule);
 }
 
 void checkLevelCleared() {
-  for (int x = 0; x < BRICK_COLUMNS; x++) {
-    for (int y = 0; y < BRICK_ROWS; y++) {
-      BrickType type = bricks[x][y].type;
-      if (type != EMPTY && type != INDESTRUCTIBLE) return;
-    }
-  }
+  if (Ladrillos::quedanDestructibles(bricks)) return;
   updateLevelTimer();
   lastTimeBonus = Niveles::bonusTiempo(levelTimeRemaining);
   score += lastTimeBonus;
@@ -626,27 +549,8 @@ void updateLevelTimer() {
   if (Niveles::actualizarTiempo(millis(), levelClock, levelTimeRemaining)) drawHud();
 }
 
-// Letras de 3x5 pixeles: E, R, L, V, +, C, D, M.
-const uint8_t POWER_GLYPHS[POWER_COUNT][5] = {
-  {7, 4, 6, 4, 7}, {6, 5, 6, 5, 5}, {4, 4, 4, 4, 7},
-  {5, 5, 5, 5, 2}, {0, 2, 7, 2, 0}, {3, 4, 4, 4, 3},
-  {6, 5, 5, 5, 6}, {5, 7, 7, 5, 5}
-};
-
 void drawCapsule(const Capsule &capsule) {
-  int x = (int)capsule.x;
-  int y = (int)capsule.y;
-  bool negative = capsule.power == SHRINK || capsule.power == FAST;
-  uint16_t color = negative ? tft.color565(220, 55, 55) : tft.color565(35, 185, 70);
-  tft.fillRoundRect(x, y, CAPSULE_WIDTH, CAPSULE_HEIGHT, 4, color);
-  tft.drawRoundRect(x, y, CAPSULE_WIDTH, CAPSULE_HEIGHT, 4, TFT_WHITE);
-  for (int row = 0; row < 5; row++) {
-    for (int col = 0; col < 3; col++) {
-      if (POWER_GLYPHS[capsule.power][row] & (1 << (2 - col))) {
-        tft.fillRect(x + 6 + col * 2, y + 2 + row * 2, 2, 2, TFT_BLACK);
-      }
-    }
-  }
+  Capsulas::dibujar(tft, capsule);
 }
 
 void restoreCapsuleArea(int x, int y) {
@@ -672,54 +576,23 @@ void restoreArea(int x, int y, int width, int height) {
 }
 
 void clearCapsules() {
-  for (int i = 0; i < MAX_CAPSULES; i++) {
-    if (capsules[i].active) {
-      restoreCapsuleArea((int)capsules[i].x, (int)capsules[i].y);
-      capsules[i].active = false;
-    }
-  }
+  Capsulas::limpiar(capsules, restoreCapsuleArea);
 }
 
 void spawnCapsule(int x, int y) {
-  for (int i = 0; i < MAX_CAPSULES; i++) {
-    if (!capsules[i].active) {
-      capsules[i].active = true;
-      capsules[i].x = BRICK_OFFSET_X + x * (BRICK_WIDTH + BRICK_GAP) + (BRICK_WIDTH - CAPSULE_WIDTH) / 2;
-      capsules[i].y = BRICK_OFFSET_Y + y * (BRICK_HEIGHT + BRICK_GAP);
-      // La categoria positiva tiene un 60 % y la negativa un 40 %.
-      const PowerType positive[] = { EXPAND, SLOW, EXTRA_LIFE, CATCH, LASER, MULTIBALL };
-      const PowerType negative[] = { SHRINK, FAST };
-      if (random(100) < 60) {
-        capsules[i].power = positive[random(sizeof(positive) / sizeof(positive[0]))];
-      } else {
-        capsules[i].power = negative[random(sizeof(negative) / sizeof(negative[0]))];
-      }
-      return;
-    }
-  }
+  Capsulas::generar(capsules, x, y);
+}
+
+void collectCapsule(PowerType power) {
+  playSound(power == SHRINK || power == FAST ? SOUND_NEGATIVE : SOUND_POSITIVE);
+  if (power == EXTRA_LIFE && lives < MAX_LIVES) showLedEvent(LED_GREEN);
+  else if (power == SHRINK || power == FAST) showLedEvent(LED_PURPLE);
+  else showLedEvent(LED_BLUE);
+  activatePower(power);
 }
 
 void updateCapsules() {
-  for (int i = 0; i < MAX_CAPSULES; i++) {
-    Capsule &capsule = capsules[i];
-    if (!capsule.active) continue;
-    restoreCapsuleArea((int)capsule.x, (int)capsule.y);
-    capsule.y += 1.0f;
-    bool caught = capsule.x < paddle_x + PADDLE_WIDTH &&
-                  capsule.x + CAPSULE_WIDTH > paddle_x &&
-                  capsule.y < paddle_y + PADDLE_HEIGHT &&
-                  capsule.y + CAPSULE_HEIGHT >= paddle_y;
-    if (caught || capsule.y >= SCREEN_HEIGHT) {
-      capsule.active = false;
-      if (caught) {
-        playSound(capsule.power == SHRINK || capsule.power == FAST ? SOUND_NEGATIVE : SOUND_POSITIVE);
-        if (capsule.power == EXTRA_LIFE && lives < MAX_LIVES) showLedEvent(LED_GREEN);
-        else if (capsule.power == SHRINK || capsule.power == FAST) showLedEvent(LED_PURPLE);
-        else showLedEvent(LED_BLUE);
-        activatePower(capsule.power);
-      }
-    }
-  }
+  Capsulas::actualizar(capsules, paddle_x, paddle_y, paddleWidth, restoreCapsuleArea, collectCapsule);
 }
 
 void applyPowerChanges(int previousSpeedStacks) {
