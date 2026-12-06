@@ -1,9 +1,7 @@
 #include <Arduino.h>
+#include "configuracion.h"
 #include "led.h"
 
-static const int LED_RED_PIN = 13;
-static const int LED_GREEN_PIN = 16;
-static const int LED_BLUE_PIN = 17;
 static LedColor ledEventColor = LED_OFF;
 static unsigned long ledEventStarted = 0;
 static bool ledEventActive = false;

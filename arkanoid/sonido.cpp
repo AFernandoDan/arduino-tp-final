@@ -1,6 +1,5 @@
+#include "configuracion.h"
 #include "sonido.h"
-
-static const int CONFIG_BUZZER_PIN = 25;
 
 struct SoundNote { uint16_t frequency, duration; };
 struct SoundPattern { const SoundNote *notes; uint8_t count, priority; };

@@ -98,12 +98,15 @@ También están las tareas de VS Code **"Compilar Arkanoid"**, **"Compilar y sub
 
 ## Configuración
 
-`arkanoid/arkanoid.ino`:
+`arkanoid/configuracion.h`:
 | Parámetro | Descripción |
 |---|---|
 | `CONFIG_BALL_SPEED_BASE` | Velocidad base de la pelota |
 | `CONFIG_PADDLE_SPEED` | Velocidad de la paleta |
-| `CONFIG_BUZZER_*` | Pin, frecuencia y duración del beep de impacto |
+| `CONFIG_BUZZER_PIN` | Pin del buzzer |
+
+Los patrones de sonido de Arkanoid, incluida la frecuencia y duración del impacto,
+se encuentran en `arkanoid/sonido.cpp` (`sndImpact`).
 
 `racing/racing.ino`:
 | Parámetro | Descripción |
@@ -123,7 +126,7 @@ También están las tareas de VS Code **"Compilar Arkanoid"**, **"Compilar y sub
 
 Un piezo pasivo directo del GPIO suena bajo (~3.3 V). Opciones:
 
-1. **Frecuencia de resonancia**: subir `CONFIG_BUZZER_FREQ` (arkanoid) o usar `test_buzzer` para encontrar el pico (2–4 kHz).
+1. **Frecuencia de resonancia**: ajustar la frecuencia de `sndImpact` en `arkanoid/sonido.cpp` o usar `test_buzzer` para encontrar el pico (2–4 kHz).
 2. **Driver con transistor a 5 V**: `GPIO25 → R 1kΩ → Base` (NPN 2N2222/BC337) o Gate (MOSFET 2N7000/AO3400); `Emisor/Source → GND`; `Buzzer(+) → 5 V (VIN)`; `Buzzer(−) → Colector/Drain`. MOSFET: `10kΩ` Gate→GND.
 3. **Buzzer activo o módulo amplificador** (ej. PAM8302 + parlante).
 

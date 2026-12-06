@@ -1,50 +1,15 @@
 #include <TFT_eSPI.h>
-#include <Preferences.h>
 #include "botones.h"
+#include "configuracion.h"
 #include "led.h"
+#include "record.h"
 #include "sonido.h"
 
 // TFT_eSPI toma el controlador ILI9341 y los pines definidos en build_opt.h.
 TFT_eSPI tft = TFT_eSPI();
 
-#define SCREEN_WIDTH 320
-#define SCREEN_HEIGHT 240
-
-#define BASE_PADDLE_WIDTH 64
 #define PADDLE_WIDTH paddleWidth
-#define PADDLE_HEIGHT 6
-#define PADDLE_Y (SCREEN_HEIGHT - 22)
-
 #define BALL_SIZE ballRadius
-
-// ======================= Configuración =======================
-#define CONFIG_BALL_SPEED_BASE   2.0f   // Velocidad base de la pelota (px/frame)
-#define CONFIG_PADDLE_SPEED      6      // Velocidad de la paleta / tabla deslizante
-#define CONFIG_BUZZER_FREQ       2700   // Frecuencia del beep (Hz) - cercana a la resonancia
-#define CONFIG_BUZZER_MS         40     // Duración del beep (ms)
-// =============================================================
-
-#define BALL_SPEED   CONFIG_BALL_SPEED_BASE
-#define PADDLE_SPEED CONFIG_PADDLE_SPEED
-
-#define BRICK_ROWS 5
-#define BRICK_COLUMNS 8
-#define BRICK_WIDTH 34
-#define BRICK_HEIGHT 14
-#define BRICK_GAP 4
-#define BRICK_OFFSET_X 12
-#define BRICK_OFFSET_Y 34
-#define HUD_HEIGHT 30
-#define FIELD_EDGE 2
-#define INITIAL_LIVES 3
-#define MAX_LIVES 5
-#define BRICK_POINTS 10
-#define LEVEL_TIME_MS 300000UL
-
-#define BTN_LEFT 32
-#define BTN_RIGHT 33
-#define BTN_ACTION 26
-#define BTN_PAUSE 27
 
 const uint16_t BRICK_COLORS[BRICK_ROWS] = {
   TFT_RED, TFT_GREEN, TFT_BLUE, TFT_PURPLE, TFT_MAGENTA
@@ -130,7 +95,6 @@ bool win = false;
 int lives = INITIAL_LIVES;
 int score = 0;
 int sessionRecord = 0;
-Preferences recordStorage;
 unsigned long levelTimeRemaining = LEVEL_TIME_MS;
 unsigned long levelClock = 0;
 int lastTimeBonus = 0;
@@ -215,11 +179,7 @@ void setup() {
   tft.setRotation(1);
   tft.fillScreen(TFT_BLACK);
 
-  if (recordStorage.begin("arkanoid", true)) {
-    sessionRecord = recordStorage.getInt("record", 0);
-    recordStorage.end();
-    if (sessionRecord < 0) sessionRecord = 0;
-  }
+  sessionRecord = loadRecord();
   drawMainMenu();
 }
 
@@ -283,10 +243,7 @@ void loop() {
       clearProjectiles();
       if (score > sessionRecord) {
         sessionRecord = score;
-        if (recordStorage.begin("arkanoid", false)) {
-          recordStorage.putInt("record", sessionRecord);
-          recordStorage.end();
-        }
+        saveRecord(sessionRecord);
       }
       endSelection = 0;
       screen = END_MENU;
