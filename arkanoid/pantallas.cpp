@@ -62,6 +62,21 @@ void dificultad(TFT_eSPI &tft, int seleccion, const char *const nombres[]) {
   drawMenuHelp(tft, "Izq/Der: elegir  Accion: confirmar", "Pausa: cancelar");
 }
 
+void controles(TFT_eSPI &tft, int seleccion) {
+  const char *options[] = { "Botones", "Volante" };
+  prepareMenuScreen(tft);
+  tft.drawCentreString("Control", SCREEN_WIDTH / 2, 20, 4);
+  for (int i = 0; i < 2; i++) {
+    tft.setTextColor(i == seleccion ? TFT_YELLOW : TFT_WHITE, TFT_BLACK);
+    drawOptionBox(tft, SCREEN_WIDTH / 2, 62 + i * 32, 210, i == seleccion);
+    tft.drawCentreString(options[i], SCREEN_WIDTH / 2, 65 + i * 32, 4);
+  }
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawCentreString(seleccion == 0 ? "Mover con botones" : "Girar para mover",
+                       SCREEN_WIDTH / 2, 145, 4);
+  drawMenuHelp(tft, "Izq/Der: elegir  Accion: confirmar", "Pausa: cancelar");
+}
+
 void transicionNivel(TFT_eSPI &tft, int nivel, int bonificacion) {
   prepareMenuScreen(tft);
   char text[32];

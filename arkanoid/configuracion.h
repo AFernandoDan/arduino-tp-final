@@ -7,7 +7,7 @@
 #define PADDLE_HEIGHT 6
 #define PADDLE_Y (SCREEN_HEIGHT - 22)
 #define CONFIG_BALL_SPEED_BASE 2.0f
-#define CONFIG_PADDLE_SPEED 6
+#define CONFIG_PADDLE_SPEED 5
 #define BALL_SPEED CONFIG_BALL_SPEED_BASE
 #define PADDLE_SPEED CONFIG_PADDLE_SPEED
 
@@ -30,6 +30,12 @@
 #define BTN_RIGHT 33
 #define BTN_ACTION 26
 #define BTN_PAUSE 27
+#define POTENTIOMETER_PIN 34
+// Extremos de la lectura ADC; ajustar tras probar el potenciometro fisico.
+#define VOLANTE_ADC_MIN 0
+#define VOLANTE_ADC_MAX 4095
+// Compensacion inicial para potenciometro A10K; 1.0 desactiva la curva.
+#define VOLANTE_CURVA 2.5f
 #define LED_RED_PIN 13
 #define LED_GREEN_PIN 16
 #define LED_BLUE_PIN 17

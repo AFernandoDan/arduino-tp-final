@@ -94,6 +94,13 @@
       "attrs": { "value": "330" }
     },
     {
+      "type": "wokwi-potentiometer",
+      "id": "volante",
+      "top": 210,
+      "left": 440,
+      "attrs": { "value": "512" }
+    },
+    {
       "type": "wokwi-buzzer",
       "id": "buzzer",
       "top": 180,
@@ -128,6 +135,9 @@
     ["resGreen:2", "esp32:D16", "green", []],
     ["rgb:B", "resBlue:1", "blue", []],
     ["resBlue:2", "esp32:D17", "blue", []],
+    ["volante:VCC", "esp32:3V3", "red", []],
+    ["volante:GND", "esp32:GND.2", "black", []],
+    ["volante:SIG", "esp32:D34", "green", []],
     ["buzzer:2", "esp32:D25", "red", []],
     ["buzzer:1", "esp32:GND.2", "black", []]
   ],

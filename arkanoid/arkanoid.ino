@@ -12,6 +12,7 @@
 #include "proyectiles.h"
 #include "record.h"
 #include "sonido.h"
+#include "volante.h"
 
 // TFT_eSPI toma el controlador ILI9341 y los pines definidos en build_opt.h.
 TFT_eSPI tft = TFT_eSPI();
@@ -58,8 +59,13 @@ DebouncedButton btnRight;
 DebouncedButton btnAction;
 DebouncedButton btnPause;
 
-enum Screen { MAIN_MENU, DIFFICULTY_MENU, PLAYING, PAUSE_MENU, CONFIRM_MENU, LEVEL_TRANSITION, END_MENU };
+enum ControlMode { CONTROL_BUTTONS, CONTROL_WHEEL };
+ControlMode controlMode = CONTROL_BUTTONS;
+int controlSelection = CONTROL_BUTTONS;
+
+enum Screen { MAIN_MENU, DIFFICULTY_MENU, CONTROL_MENU, PLAYING, PAUSE_MENU, CONFIRM_MENU, LEVEL_TRANSITION, END_MENU };
 Screen screen = MAIN_MENU;
+Screen controlMenuReturn = MAIN_MENU;
 int mainSelection = 0;
 int pauseSelection = 0;
 int confirmSelection = 1; // No
@@ -88,6 +94,8 @@ void restoreGameScreen();
 void drawHud();
 void prepareBall();
 void drawDifficultyMenu();
+void drawControlMenu();
+void openControlMenu(Screen returnScreen);
 void drawLevelTransition();
 void loadLevel();
 void updateLevelTimer();
@@ -149,6 +157,7 @@ void setup() {
 bool updateScreens();
 void updateMainMenu();
 void updateDifficultyMenu();
+void updateControlMenu();
 bool updatePlayingScreen();
 void updatePauseMenu();
 void updateConfirmMenu();
@@ -169,11 +178,12 @@ void loop() {
 
 bool updateScreens() {
   if (screen != PLAYING && btnAction.wasPressed()) playSound(SOUND_CONFIRM);
-  if ((screen == DIFFICULTY_MENU || screen == CONFIRM_MENU) && btnPause.wasPressed()) playSound(SOUND_BACK);
+  if ((screen == DIFFICULTY_MENU || screen == CONTROL_MENU || screen == CONFIRM_MENU) && btnPause.wasPressed()) playSound(SOUND_BACK);
 
   switch (screen) {
     case MAIN_MENU: updateMainMenu(); break;
     case DIFFICULTY_MENU: updateDifficultyMenu(); break;
+    case CONTROL_MENU: updateControlMenu(); break;
     case PLAYING: return updatePlayingScreen();
     case PAUSE_MENU: updatePauseMenu(); break;
     case CONFIRM_MENU: updateConfirmMenu(); break;
@@ -190,13 +200,37 @@ void updateMainMenu() {
     drawMainMenu();
   } else if (btnAction.wasPressed()) {
     if (mainSelection == 0) {
-      resetGame();
-      screen = PLAYING;
+      openControlMenu(MAIN_MENU);
     } else {
       difficultySelection = difficulty;
       screen = DIFFICULTY_MENU;
       drawDifficultyMenu();
     }
+  }
+}
+
+void openControlMenu(Screen returnScreen) {
+  controlMenuReturn = returnScreen;
+  controlSelection = controlMode;
+  screen = CONTROL_MENU;
+  drawControlMenu();
+}
+
+void updateControlMenu() {
+  if (btnPause.wasPressed()) {
+    screen = controlMenuReturn;
+    if (screen == MAIN_MENU) drawMainMenu();
+    else if (screen == CONFIRM_MENU) drawConfirmation();
+    else showEndScreen();
+  } else if (btnLeft.wasPressed() || btnRight.wasPressed()) {
+    controlSelection = 1 - controlSelection;
+    playSound(SOUND_NAV);
+    drawControlMenu();
+  } else if (btnAction.wasPressed()) {
+    controlMode = static_cast<ControlMode>(controlSelection);
+    if (controlMode == CONTROL_WHEEL) Volante::iniciar();
+    resetGame();
+    screen = PLAYING;
   }
 }
 
@@ -286,8 +320,7 @@ void updateConfirmMenu() {
       screen = PAUSE_MENU;
       drawPauseMenu();
     } else if (pauseSelection == 1) {
-      resetGame();
-      screen = PLAYING;
+      openControlMenu(CONFIRM_MENU);
     } else {
       clearCapsules();
       clearProjectiles();
@@ -315,8 +348,7 @@ void updateEndMenu() {
     showEndScreen();
   } else if (!win && btnAction.wasPressed()) {
     if (endSelection == 0) {
-      resetGame();
-      screen = PLAYING;
+      openControlMenu(END_MENU);
     } else {
       screen = MAIN_MENU;
       drawMainMenu();
@@ -330,6 +362,10 @@ void drawMainMenu() {
 
 void drawDifficultyMenu() {
   Pantallas::dificultad(tft, difficultySelection, DIFFICULTY_NAMES);
+}
+
+void drawControlMenu() {
+  Pantallas::controles(tft, controlSelection);
 }
 
 void drawLevelTransition() {
@@ -364,11 +400,15 @@ void restoreGameScreen() {
 }
 
 void handleGameplay() {
-  if (btnLeft.isPressed()) {
-    paddle.x -= PADDLE_SPEED;
-  }
-  if (btnRight.isPressed()) {
-    paddle.x += PADDLE_SPEED;
+  if (controlMode == CONTROL_WHEEL) {
+    paddle.x = Volante::posicion(FIELD_EDGE, SCREEN_WIDTH - FIELD_EDGE - paddle.width);
+  } else {
+    if (btnLeft.isPressed()) {
+      paddle.x -= PADDLE_SPEED;
+    }
+    if (btnRight.isPressed()) {
+      paddle.x += PADDLE_SPEED;
+    }
   }
 
   if (paddle.x < FIELD_EDGE) {

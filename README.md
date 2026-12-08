@@ -1,6 +1,6 @@
 # Juegos ESP32 + TFT ILI9341
 
-Juegos para **ESP32** con pantalla **TFT ILI9341 240x320 (SPI)**, **2 pulsadores** y **buzzer**.
+Juegos para **ESP32** con pantalla **TFT ILI9341 240x320 (SPI)**, pulsadores y buzzer. Arkanoid también incorpora un potenciómetro y un LED RGB.
 
 - `arkanoid/`: Breakout (rompeladrillos).
 - `racing/`: carreras (esquivar autos) con música de fondo.
@@ -8,7 +8,7 @@ Juegos para **ESP32** con pantalla **TFT ILI9341 240x320 (SPI)**, **2 pulsadores
 ## Organización de Arkanoid
 
 `arkanoid/arkanoid.ino` inicializa el juego y coordina las pantallas y mecánicas.
-Los módulos `.h` y `.cpp` de la misma carpeta separan botones, sonido, LED,
+Los módulos `.h` y `.cpp` de la misma carpeta separan botones, volante, sonido, LED,
 récord, pantallas y HUD, niveles, ladrillos, cápsulas, poderes, pelota y
 proyectiles. Las constantes generales y los pines están en
 `arkanoid/configuracion.h`; los pines del display permanecen en
@@ -41,6 +41,51 @@ proyectiles. Las constantes generales y los pines están en
 | Pulsador derecho / abajo | GPIO33 → GND |
 | Buzzer (+) | GPIO25 |
 | Buzzer (−) | GND |
+
+### Hardware adicional de Arkanoid
+
+Arkanoid utiliza además dos pulsadores para acción y pausa, un LED RGB y un
+potenciómetro de 10 kΩ como control «Volante». La compensación predeterminada
+está ajustada inicialmente para un A10K; un potenciómetro lineal puede requerir
+otro valor de curva.
+
+| Componente | ESP32 |
+|---|---|
+| Pulsador de acción | GPIO26 → GND |
+| Pulsador de pausa | GPIO27 → GND |
+| Potenciómetro, un extremo | 3V3 |
+| Potenciómetro, otro extremo | GND |
+| Potenciómetro, terminal central (cursor) | GPIO34 |
+| LED RGB, ánodo común | 3V3 |
+| LED RGB, rojo / verde / azul | GPIO13 / GPIO16 / GPIO17, cada uno con una resistencia de 330 Ω |
+
+Conectar el potenciómetro a **3,3 V, no a 5 V**, para no superar la tensión
+admitida por la entrada del ESP32. GPIO34 es una entrada analógica ADC1 y no
+necesita resistencia pull-up para esta conexión. Si el sentido de giro resulta
+contrario al deseado, se pueden intercambiar los dos cables de los extremos,
+manteniendo el cursor en GPIO34.
+
+El diagrama `arkanoid/diagram.json` incluye el potenciómetro para Wokwi.
+
+### Controles de Arkanoid
+
+Antes de iniciar, reiniciar o volver a jugar una partida, aparece la pantalla
+de selección de control. Usá izquierda/derecha para elegir, acción para
+confirmar y pausa para cancelar y volver a la pantalla anterior.
+
+- **Botones:** izquierda y derecha mueven la paleta mientras se mantienen pulsados.
+- **Volante:** girar el potenciómetro posiciona la paleta en el campo.
+
+En ambos modos, los botones siguen disponibles para navegar por los menús,
+lanzar o liberar la pelota, disparar el láser y pausar. El modo elegido se
+mantiene hasta elegir otro, pero no se guarda al apagar o reiniciar el ESP32:
+al encenderlo se vuelve a proponer Botones.
+
+Para calibrar el volante en la placa, los extremos de lectura se pueden ajustar
+mediante `VOLANTE_ADC_MIN` y `VOLANTE_ADC_MAX` en `arkanoid/configuracion.h`.
+`VOLANTE_CURVA` permite compensar la respuesta no lineal de un potenciómetro
+A10K: el valor inicial es 2.0; 1.0 desactiva la compensación. Un valor mayor
+desplaza la paleta más a la izquierda para una misma lectura intermedia.
 
 ## Dependencias
 
