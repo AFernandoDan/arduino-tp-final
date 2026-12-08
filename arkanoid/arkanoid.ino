@@ -16,9 +16,6 @@
 // TFT_eSPI toma el controlador ILI9341 y los pines definidos en build_opt.h.
 TFT_eSPI tft = TFT_eSPI();
 
-#define PADDLE_WIDTH paddleWidth
-#define BALL_SIZE ballRadius
-
 const float DIFFICULTY_SPEED[] = { 1.6f, 2.0f, 2.4f };
 const int DIFFICULTY_RADIUS[] = { 7, 6, 5 };
 const char *const DIFFICULTY_NAMES[] = { "Facil", "Normal", "Dificil" };
@@ -41,14 +38,14 @@ int prevPaddleWidth = BASE_PADDLE_WIDTH;
 Brick bricks[BRICK_COLUMNS][BRICK_ROWS];
 int lastBrickX = -1, lastBrickY = -1;
 
-TimedPower timedPowers[4] = {};
+TimedPower timedPowers[TIMED_POWER_COUNT] = {};
 unsigned long powerClock = 0;
 unsigned long catchRemaining = 0, laserRemaining = 0;
 int laserShots = 0;
 unsigned long laserHudClock = 0;
 bool ballCaught = false;
 float caughtOffset = 0;
-ExtraBall extraBalls[2] = {};
+ExtraBall extraBalls[MAX_EXTRA_BALLS] = {};
 unsigned long multiballRemaining = 0;
 bool processingExtraBall = false;
 bool extraBallLost = false;
@@ -357,8 +354,8 @@ void handleGameplay() {
   if (paddle_x < FIELD_EDGE) {
     paddle_x = FIELD_EDGE;
   }
-  if (paddle_x > SCREEN_WIDTH - FIELD_EDGE - PADDLE_WIDTH) {
-    paddle_x = SCREEN_WIDTH - FIELD_EDGE - PADDLE_WIDTH;
+  if (paddle_x > SCREEN_WIDTH - FIELD_EDGE - paddleWidth) {
+    paddle_x = SCREEN_WIDTH - FIELD_EDGE - paddleWidth;
   }
 
   if (btnAction.wasPressed()) {
@@ -367,26 +364,26 @@ void handleGameplay() {
       waitingForLaunch = false;
       ballCaught = false;
     }
-    for (int i = 0; i < 2; i++) extraBalls[i].caught = false;
+    for (int i = 0; i < MAX_EXTRA_BALLS; i++) extraBalls[i].caught = false;
     fireLaser();
   }
   if (waitingForLaunch || ballCaught) {
-    float offset = ballCaught ? constrain(caughtOffset, 0.0f, (float)PADDLE_WIDTH) : PADDLE_WIDTH / 2.0f;
+    float offset = ballCaught ? constrain(caughtOffset, 0.0f, (float)paddleWidth) : paddleWidth / 2.0f;
     ball_x = paddle_x + offset;
-    ball_y = paddle_y - BALL_SIZE - 1;
+    ball_y = paddle_y - ballRadius - 1;
   } else {
     moveBall();
   }
 }
 
 void moveBall() {
-  Pelota::avanzar(ball_x, ball_y, ball_speed_x, ball_speed_y, BALL_SIZE);
-  if (ball_y + BALL_SIZE > SCREEN_HEIGHT) {
+  Pelota::avanzar(ball_x, ball_y, ball_speed_x, ball_speed_y, ballRadius);
+  if (ball_y + ballRadius > SCREEN_HEIGHT) {
     if (processingExtraBall) {
       extraBallLost = true;
       return;
     }
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < MAX_EXTRA_BALLS; i++) {
       if (extraBalls[i].active) {
         ExtraBall &other = extraBalls[i];
         restoreBallArea((int)other.previousX, (int)other.previousY);
@@ -418,13 +415,13 @@ void moveBall() {
     return;
   }
 
-  if (Pelota::rebotarPaleta(ball_x, ball_y, ball_speed_x, ball_speed_y, BALL_SIZE,
-                            paddle_x, paddle_y, PADDLE_WIDTH)) {
+  if (Pelota::rebotarPaleta(ball_x, ball_y, ball_speed_x, ball_speed_y, ballRadius,
+                            paddle_x, paddle_y, paddleWidth)) {
     if (catchRemaining > 0) {
       ballCaught = true;
       playSound(SOUND_CATCH);
-      caughtOffset = constrain(ball_x - paddle_x, 0.0f, (float)PADDLE_WIDTH);
-      ball_y = paddle_y - BALL_SIZE - 1;
+      caughtOffset = constrain(ball_x - paddle_x, 0.0f, (float)paddleWidth);
+      ball_y = paddle_y - ballRadius - 1;
     }
     buzzerImpact();
   }
@@ -451,8 +448,8 @@ void moveBall() {
 }
 
 void drawGame() {
-  tft.fillCircle((int)prev_ball_x, (int)prev_ball_y, BALL_SIZE, TFT_BLACK);
-  for (int i = 0; i < 2; i++) {
+  tft.fillCircle((int)prev_ball_x, (int)prev_ball_y, ballRadius, TFT_BLACK);
+  for (int i = 0; i < MAX_EXTRA_BALLS; i++) {
     if (extraBalls[i].active) {
       restoreBallArea((int)extraBalls[i].previousX, (int)extraBalls[i].previousY);
     }
@@ -463,8 +460,8 @@ void drawGame() {
       int bx = BRICK_OFFSET_X + x * (BRICK_WIDTH + BRICK_GAP);
       int by = BRICK_OFFSET_Y + y * (BRICK_HEIGHT + BRICK_GAP);
       if (bricks[x][y].type != EMPTY &&
-          prev_ball_x + BALL_SIZE >= bx && prev_ball_x - BALL_SIZE < bx + BRICK_WIDTH &&
-          prev_ball_y + BALL_SIZE >= by && prev_ball_y - BALL_SIZE < by + BRICK_HEIGHT) {
+          prev_ball_x + ballRadius >= bx && prev_ball_x - ballRadius < bx + BRICK_WIDTH &&
+          prev_ball_y + ballRadius >= by && prev_ball_y - ballRadius < by + BRICK_HEIGHT) {
         drawBrick(x, y);
       }
     }
@@ -486,7 +483,7 @@ void drawGame() {
   prev_ball_y = ball_y;
   prev_paddle_x = paddle_x;
   prevPaddleWidth = paddleWidth;
-  for (int i = 0; i < 2; i++) {
+  for (int i = 0; i < MAX_EXTRA_BALLS; i++) {
     if (extraBalls[i].active) {
       extraBalls[i].previousX = extraBalls[i].x;
       extraBalls[i].previousY = extraBalls[i].y;
@@ -540,7 +537,7 @@ void restoreCapsuleArea(int x, int y) {
 }
 
 void restoreBallArea(int x, int y) {
-  restoreArea(x - BALL_SIZE, y - BALL_SIZE, 2 * BALL_SIZE + 1, 2 * BALL_SIZE + 1);
+  restoreArea(x - ballRadius, y - ballRadius, 2 * ballRadius + 1, 2 * ballRadius + 1);
 }
 
 void restoreArea(int x, int y, int width, int height) {
@@ -608,7 +605,7 @@ void updateExtraBalls() {
 
 void fireLaser() {
   if (laserRemaining == 0 || laserShots == 0) return;
-  if (Proyectiles::disparar(projectiles, paddle_x, paddle_y, PADDLE_WIDTH)) {
+  if (Proyectiles::disparar(projectiles, paddle_x, paddle_y, paddleWidth)) {
     playSound(SOUND_LASER);
     laserShots--;
     if (laserShots == 0) laserRemaining = 0;
@@ -636,13 +633,13 @@ void updateProjectiles() {
 }
 
 void drawPaddle() {
-  tft.fillRect(paddle_x, paddle_y, PADDLE_WIDTH, PADDLE_HEIGHT, TFT_WHITE);
-  tft.drawFastHLine(paddle_x + 2, paddle_y + PADDLE_HEIGHT - 2, PADDLE_WIDTH - 4, TFT_CYAN);
+  tft.fillRect(paddle_x, paddle_y, paddleWidth, PADDLE_HEIGHT, TFT_WHITE);
+  tft.drawFastHLine(paddle_x + 2, paddle_y + PADDLE_HEIGHT - 2, paddleWidth - 4, TFT_CYAN);
 }
 
 void drawBall(float x, float y) {
-  tft.fillCircle((int)x, (int)y, BALL_SIZE, TFT_WHITE);
-  tft.fillCircle((int)x - BALL_SIZE / 3, (int)y - BALL_SIZE / 3, 1, TFT_CYAN);
+  tft.fillCircle((int)x, (int)y, ballRadius, TFT_WHITE);
+  tft.fillCircle((int)x - ballRadius / 3, (int)y - ballRadius / 3, 1, TFT_CYAN);
 }
 
 void drawHud() {
@@ -651,7 +648,7 @@ void drawHud() {
   data.lives = lives;
   data.level = currentLevel;
   data.levelTimeRemaining = levelTimeRemaining;
-  for (int i = 0; i < 4; i++) data.powerRemaining[i] = timedPowers[i].remaining;
+  for (int i = 0; i < TIMED_POWER_COUNT; i++) data.powerRemaining[i] = timedPowers[i].remaining;
   data.powerRemaining[CATCH] = catchRemaining;
   data.powerRemaining[LASER] = laserRemaining;
   data.powerRemaining[MULTIBALL] = multiballRemaining;
@@ -662,10 +659,10 @@ void drawHud() {
 void prepareBall() {
   lastBrickX = -1;
   lastBrickY = -1;
-  paddle_x = (SCREEN_WIDTH - PADDLE_WIDTH) / 2;
+  paddle_x = (SCREEN_WIDTH - paddleWidth) / 2;
   paddle_y = PADDLE_Y;
-  ball_x = paddle_x + PADDLE_WIDTH / 2.0f;
-  ball_y = paddle_y - BALL_SIZE - 1;
+  ball_x = paddle_x + paddleWidth / 2.0f;
+  ball_y = paddle_y - ballRadius - 1;
   int speedLevel = min(currentLevel, 2);
   float speed = DIFFICULTY_SPEED[difficulty] * (1.0f + 0.1f * speedLevel);
   ball_speed_x = speed;

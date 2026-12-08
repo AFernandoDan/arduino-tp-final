@@ -19,7 +19,7 @@ void PowerContext::applyPowerChanges(int previousSpeedStacks) {
   float newFactor = 1.0f + 0.1f * speedStacks;
   ball_speed_x *= newFactor / previousFactor;
   ball_speed_y *= newFactor / previousFactor;
-  for (int i = 0; i < 2; i++) {
+  for (int i = 0; i < MAX_EXTRA_BALLS; i++) {
     if (extraBalls[i].active) {
       extraBalls[i].vx *= newFactor / previousFactor;
       extraBalls[i].vy *= newFactor / previousFactor;
@@ -67,7 +67,7 @@ void PowerContext::updatePowerTimers() {
   unsigned long elapsed = now - powerClock;
   powerClock = now;
   bool hadPowers = catchRemaining || laserRemaining || multiballRemaining;
-  for (int i = 0; i < 4; i++) hadPowers = hadPowers || timedPowers[i].remaining;
+  for (int i = 0; i < TIMED_POWER_COUNT; i++) hadPowers = hadPowers || timedPowers[i].remaining;
   if (multiballRemaining > 0) {
     if (elapsed >= multiballRemaining) {
       multiballRemaining = 0;
@@ -78,7 +78,7 @@ void PowerContext::updatePowerTimers() {
     if (elapsed >= catchRemaining) {
       catchRemaining = 0;
       ballCaught = false;
-      for (int i = 0; i < 2; i++) extraBalls[i].caught = false;
+      for (int i = 0; i < MAX_EXTRA_BALLS; i++) extraBalls[i].caught = false;
     } else catchRemaining -= elapsed;
   }
   if (laserRemaining > 0) {
@@ -90,7 +90,7 @@ void PowerContext::updatePowerTimers() {
   }
   int previousSpeedStacks = (int)timedPowers[FAST].stacks - (int)timedPowers[SLOW].stacks;
   bool changed = false;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < TIMED_POWER_COUNT; i++) {
     TimedPower &effect = timedPowers[i];
     if (!effect.stacks) continue;
     if (elapsed >= effect.remaining) {
@@ -103,7 +103,7 @@ void PowerContext::updatePowerTimers() {
   }
   if (changed) applyPowerChanges(previousSpeedStacks);
   bool hasPowers = catchRemaining || laserRemaining || multiballRemaining;
-  for (int i = 0; i < 4; i++) hasPowers = hasPowers || timedPowers[i].remaining;
+  for (int i = 0; i < TIMED_POWER_COUNT; i++) hasPowers = hasPowers || timedPowers[i].remaining;
   if (hadPowers && (now - laserHudClock >= 200 || !hasPowers || changed)) {
     laserHudClock = now;
     drawHud();
@@ -118,7 +118,7 @@ void PowerContext::clearPowers() {
   laserShots = 0;
   ballCaught = false;
   int previousSpeedStacks = (int)timedPowers[FAST].stacks - (int)timedPowers[SLOW].stacks;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < TIMED_POWER_COUNT; i++) {
     timedPowers[i].stacks = 0;
     timedPowers[i].remaining = 0;
   }

@@ -32,9 +32,9 @@ bool rebotarPaleta(float &x, float &y, float &vx, float &vy, int radio,
   return false;
 }
 
-void agregarExtra(ExtraBall (&pelotas)[2], float x, float y, float vx, float vy,
+void agregarExtra(ExtraBall (&pelotas)[MAX_EXTRA_BALLS], float x, float y, float vx, float vy,
                   bool atrapada, bool esperando, int paletaX, int ultimoX, int ultimoY) {
-  for (int i = 0; i < 2; i++) {
+  for (int i = 0; i < MAX_EXTRA_BALLS; i++) {
     if (!pelotas[i].active) {
       ExtraBall &ball = pelotas[i];
       ball.active = true;
@@ -54,8 +54,8 @@ void agregarExtra(ExtraBall (&pelotas)[2], float x, float y, float vx, float vy,
   }
 }
 
-void limpiarExtras(ExtraBall (&pelotas)[2], void (*restaurar)(int, int)) {
-  for (int i = 0; i < 2; i++) {
+void limpiarExtras(ExtraBall (&pelotas)[MAX_EXTRA_BALLS], void (*restaurar)(int, int)) {
+  for (int i = 0; i < MAX_EXTRA_BALLS; i++) {
     if (pelotas[i].active) {
       restaurar((int)pelotas[i].previousX, (int)pelotas[i].previousY);
       pelotas[i].active = false;
@@ -63,8 +63,8 @@ void limpiarExtras(ExtraBall (&pelotas)[2], void (*restaurar)(int, int)) {
   }
 }
 
-void dibujarExtras(const ExtraBall (&pelotas)[2], void (*dibujar)(float, float)) {
-  for (int i = 0; i < 2; i++) {
+void dibujarExtras(const ExtraBall (&pelotas)[MAX_EXTRA_BALLS], void (*dibujar)(float, float)) {
+  for (int i = 0; i < MAX_EXTRA_BALLS; i++) {
     if (pelotas[i].active) dibujar(pelotas[i].x, pelotas[i].y);
   }
 }
@@ -75,7 +75,7 @@ void actualizarExtras(ExtraBallContext &c) {
   bool mainCaught = c.atrapada;
   int mainLastX = c.ultimoX, mainLastY = c.ultimoY;
   c.procesando = true;
-  for (int i = 0; i < 2; i++) {
+  for (int i = 0; i < MAX_EXTRA_BALLS; i++) {
     ExtraBall &ball = c.pelotas[i];
     if (!ball.active) continue;
     c.x = ball.x; c.y = ball.y;

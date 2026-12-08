@@ -3,6 +3,9 @@
 #include "capsulas.h"
 #include "pelota.h"
 
+// EXPAND, SHRINK, SLOW y FAST ocupan los primeros indices de PowerType.
+const int TIMED_POWER_COUNT = FAST + 1;
+
 struct TimedPower {
   uint8_t stacks;
   unsigned long remaining;
@@ -10,12 +13,12 @@ struct TimedPower {
 
 // Referencias al estado compartido durante la migracion gradual del juego.
 struct PowerContext {
-  TimedPower (&timedPowers)[4];
+  TimedPower (&timedPowers)[TIMED_POWER_COUNT];
   unsigned long &powerClock, &catchRemaining, &laserRemaining, &laserHudClock, &multiballRemaining;
   int &laserShots, &paddle_x, &paddleWidth, &lives;
   float &ball_speed_x, &ball_speed_y;
   bool &ballCaught;
-  ExtraBall (&extraBalls)[2];
+  ExtraBall (&extraBalls)[MAX_EXTRA_BALLS];
   void (*addExtraBall)();
   void (*clearExtraBalls)();
   void (*drawHud)();
