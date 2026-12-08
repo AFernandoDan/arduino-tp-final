@@ -117,7 +117,7 @@ void confirmacion(TFT_eSPI &tft, int seleccionPausa, int seleccion) {
 }
 
 void final(TFT_eSPI &tft, bool victoria, int puntos, int record, int seleccion,
-           int bonusTiempo, int bonusDificultad) {
+           int bonusTiempo, int bonusDificultad, int bonusVolante) {
   tft.fillScreen(TFT_BLACK);
   drawMenuBorder(tft);
   tft.setTextFont(4);
@@ -142,10 +142,15 @@ void final(TFT_eSPI &tft, bool victoria, int puntos, int record, int seleccion,
     char bonusText[48];
     snprintf(bonusText, sizeof(bonusText), "Tiempo +%d  Dificultad +%d", bonusTiempo, bonusDificultad);
     if (tft.fontsLoaded() & 0x0004) {
-      tft.drawCentreString(bonusText, SCREEN_WIDTH / 2, 110, 2);
+      tft.drawCentreString(bonusText, SCREEN_WIDTH / 2, bonusVolante ? 100 : 110, 2);
     } else {
       snprintf(bonusText, sizeof(bonusText), "Bonus: +%d", bonusTiempo + bonusDificultad);
-      tft.drawCentreString(bonusText, SCREEN_WIDTH / 2, 110, 4);
+      tft.drawCentreString(bonusText, SCREEN_WIDTH / 2, bonusVolante ? 98 : 110, 4);
+    }
+    if (bonusVolante) {
+      snprintf(bonusText, sizeof(bonusText), "Volante: +%d", bonusVolante);
+      tft.drawCentreString(bonusText, SCREEN_WIDTH / 2, 120,
+                           (tft.fontsLoaded() & 0x0004) ? 2 : 4);
     }
     tft.drawCentreString("Volver al menu", SCREEN_WIDTH / 2, 145, 4);
   }

@@ -22,7 +22,8 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="arkanoid-tests-") as temp:
         try:
-            for name, source in (("niveles", "niveles.cpp"), ("pelota", "pelota.cpp")):
+            for name, source in (("niveles", "niveles.cpp"), ("pelota", "pelota.cpp"),
+                                 ("poderes", "poderes.cpp")):
                 executable = Path(temp) / (f"test_{name}.exe" if os.name == "nt" else f"test_{name}")
                 compile_command = command + [
                     "-std=c++11", "-Wall", "-Wextra", "-Werror",

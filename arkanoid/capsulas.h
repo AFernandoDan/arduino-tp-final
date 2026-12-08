@@ -3,7 +3,8 @@
 #include <TFT_eSPI.h>
 #include "configuracion.h"
 
-enum PowerType { EXPAND, SHRINK, SLOW, FAST, EXTRA_LIFE, CATCH, LASER, MULTIBALL, POWER_COUNT };
+enum PowerType { EXPAND, SHRINK, SLOW, FAST, BALL_GROW, BALL_SHRINK,
+                 EXTRA_LIFE, CATCH, LASER, MULTIBALL, POWER_COUNT };
 const int MAX_CAPSULES = BRICK_COLUMNS * BRICK_ROWS;
 const int CAPSULE_WIDTH = 18;
 const int CAPSULE_HEIGHT = 14;

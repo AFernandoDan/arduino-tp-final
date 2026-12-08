@@ -3,8 +3,8 @@
 #include "capsulas.h"
 #include "pelota.h"
 
-// EXPAND, SHRINK, SLOW y FAST ocupan los primeros indices de PowerType.
-const int TIMED_POWER_COUNT = FAST + 1;
+// Los poderes temporales acumulables ocupan los primeros indices de PowerType.
+const int TIMED_POWER_COUNT = BALL_SHRINK + 1;
 
 struct TimedPower {
   uint8_t stacks;
@@ -16,6 +16,7 @@ struct PowerContext {
   TimedPower (&timedPowers)[TIMED_POWER_COUNT];
   unsigned long &powerClock, &catchRemaining, &laserRemaining, &laserHudClock, &multiballRemaining;
   int &laserShots, &paddle_x, &paddleWidth, &lives;
+  int &ballRadius, &baseBallRadius;
   float &ball_speed_x, &ball_speed_y;
   bool &ballCaught;
   ExtraBall (&extraBalls)[MAX_EXTRA_BALLS];

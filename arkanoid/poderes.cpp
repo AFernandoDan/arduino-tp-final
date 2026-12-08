@@ -2,7 +2,8 @@
 #include "configuracion.h"
 
 namespace {
-const unsigned long POWER_DURATION_MS = 10000;
+const unsigned long POSITIVE_POWER_DURATION_MS = 15000;
+const unsigned long NEGATIVE_POWER_DURATION_MS = 10000;
 }
 
 void PowerContext::applyPowerChanges(int previousSpeedStacks) {
@@ -13,6 +14,8 @@ void PowerContext::applyPowerChanges(int previousSpeedStacks) {
     paddleWidth = newWidth;
     paddle_x = constrain(paddle_x, FIELD_EDGE, SCREEN_WIDTH - FIELD_EDGE - paddleWidth);
   }
+  int radiusStacks = (int)timedPowers[BALL_GROW].stacks - (int)timedPowers[BALL_SHRINK].stacks;
+  ballRadius = max(1, baseBallRadius + radiusStacks * 2);
 
   int speedStacks = (int)timedPowers[FAST].stacks - (int)timedPowers[SLOW].stacks;
   float previousFactor = 1.0f + 0.1f * previousSpeedStacks;
@@ -29,18 +32,18 @@ void PowerContext::applyPowerChanges(int previousSpeedStacks) {
 
 void PowerContext::activatePower(PowerType power) {
   if (power == MULTIBALL) {
-    multiballRemaining = POWER_DURATION_MS;
+    multiballRemaining = POSITIVE_POWER_DURATION_MS;
     addExtraBall();
     drawHud();
     return;
   }
   if (power == CATCH) {
-    catchRemaining = POWER_DURATION_MS;
+    catchRemaining = POSITIVE_POWER_DURATION_MS;
     drawHud();
     return;
   }
   if (power == LASER) {
-    laserRemaining = POWER_DURATION_MS;
+    laserRemaining = POSITIVE_POWER_DURATION_MS;
     laserShots = 10;
     drawHud();
     return;
@@ -53,11 +56,12 @@ void PowerContext::activatePower(PowerType power) {
     }
     return;
   }
-  if (power != EXPAND && power != SHRINK && power != SLOW && power != FAST) return;
+  if (power < EXPAND || power > BALL_SHRINK) return;
   int previousSpeedStacks = (int)timedPowers[FAST].stacks - (int)timedPowers[SLOW].stacks;
   TimedPower &effect = timedPowers[power];
   if (effect.stacks < 2) effect.stacks++;
-  effect.remaining = POWER_DURATION_MS;
+  effect.remaining = power == SHRINK || power == FAST || power == BALL_SHRINK
+                       ? NEGATIVE_POWER_DURATION_MS : POSITIVE_POWER_DURATION_MS;
   applyPowerChanges(previousSpeedStacks);
   drawHud();
 }

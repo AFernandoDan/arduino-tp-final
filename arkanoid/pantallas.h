@@ -10,5 +10,5 @@ void transicionNivel(TFT_eSPI &tft, int nivel, int bonificacion);
 void pausa(TFT_eSPI &tft, int seleccion);
 void confirmacion(TFT_eSPI &tft, int seleccionPausa, int seleccion);
 void final(TFT_eSPI &tft, bool victoria, int puntos, int record, int seleccion,
-           int bonusTiempo, int bonusDificultad);
+           int bonusTiempo, int bonusDificultad, int bonusVolante);
 }

@@ -18,6 +18,7 @@
 TFT_eSPI tft = TFT_eSPI();
 
 const float DIFFICULTY_SPEED[] = { 1.6f, 2.0f, 2.4f };
+const int WHEEL_BONUS = 500;
 const int DIFFICULTY_RADIUS[] = { 7, 6, 5 };
 const char *const DIFFICULTY_NAMES[] = { "Facil", "Normal", "Dificil" };
 int difficulty = 1;
@@ -26,6 +27,8 @@ int currentLevel = 0;
 bool levelCleared = false;
 
 BallState ball = { 0, 0, 0, 0, BALL_SPEED, -BALL_SPEED, 6 };
+int baseBallRadius = 6;
+int previousBallRadius = 6;
 PaddleState paddle = { 0, 0, 0, BASE_PADDLE_WIDTH, BASE_PADDLE_WIDTH };
 
 Brick bricks[BRICK_COLUMNS][BRICK_ROWS];
@@ -128,7 +131,8 @@ void lifeGainSound() { playSound(SOUND_LIFE_GAIN); }
 
 PowerContext powers = {
   timedPowers, powerClock, catchRemaining, laserRemaining, laserHudClock, multiballRemaining,
-  laserShots, paddle.x, paddle.width, lives, ball.vx, ball.vy, ballCaught, extraBalls,
+  laserShots, paddle.x, paddle.width, lives, ball.radius, baseBallRadius,
+  ball.vx, ball.vy, ballCaught, extraBalls,
   addExtraBall, clearExtraBalls, drawHud, lifeGainSound
 };
 
@@ -269,6 +273,7 @@ bool updatePlayingScreen() {
   if (game_over) {
     clearCapsules();
     clearProjectiles();
+    if (controlMode == CONTROL_WHEEL) score += WHEEL_BONUS;
     if (score > sessionRecord) {
       sessionRecord = score;
       saveRecord(sessionRecord);
@@ -510,7 +515,7 @@ bool moveBall(BallMotion &motion, bool isExtraBall) {
 }
 
 void drawGame() {
-  tft.fillCircle((int)ball.previousX, (int)ball.previousY, ball.radius, TFT_BLACK);
+  tft.fillCircle((int)ball.previousX, (int)ball.previousY, previousBallRadius, TFT_BLACK);
   for (int i = 0; i < MAX_EXTRA_BALLS; i++) {
     if (extraBalls[i].active) {
       restoreBallArea((int)extraBalls[i].previousX, (int)extraBalls[i].previousY);
@@ -522,8 +527,8 @@ void drawGame() {
       int bx = BRICK_OFFSET_X + x * (BRICK_WIDTH + BRICK_GAP);
       int by = BRICK_OFFSET_Y + y * (BRICK_HEIGHT + BRICK_GAP);
       if (bricks[x][y].type != EMPTY &&
-          ball.previousX + ball.radius >= bx && ball.previousX - ball.radius < bx + BRICK_WIDTH &&
-          ball.previousY + ball.radius >= by && ball.previousY - ball.radius < by + BRICK_HEIGHT) {
+          ball.previousX + previousBallRadius >= bx && ball.previousX - previousBallRadius < bx + BRICK_WIDTH &&
+          ball.previousY + previousBallRadius >= by && ball.previousY - previousBallRadius < by + BRICK_HEIGHT) {
         drawBrick(x, y);
       }
     }
@@ -543,6 +548,7 @@ void drawGame() {
 
   ball.previousX = ball.x;
   ball.previousY = ball.y;
+  previousBallRadius = ball.radius;
   paddle.previousX = paddle.x;
   paddle.previousWidth = paddle.width;
   for (int i = 0; i < MAX_EXTRA_BALLS; i++) {
@@ -599,7 +605,8 @@ void restoreCapsuleArea(int x, int y) {
 }
 
 void restoreBallArea(int x, int y) {
-  restoreArea(x - ball.radius, y - ball.radius, 2 * ball.radius + 1, 2 * ball.radius + 1);
+  restoreArea(x - previousBallRadius, y - previousBallRadius,
+              2 * previousBallRadius + 1, 2 * previousBallRadius + 1);
 }
 
 void restoreArea(int x, int y, int width, int height) {
@@ -625,9 +632,9 @@ void spawnCapsule(int x, int y) {
 }
 
 void collectCapsule(PowerType power) {
-  playSound(power == SHRINK || power == FAST ? SOUND_NEGATIVE : SOUND_POSITIVE);
+  playSound(power == SHRINK || power == FAST || power == BALL_SHRINK ? SOUND_NEGATIVE : SOUND_POSITIVE);
   if (power == EXTRA_LIFE && lives < MAX_LIVES) showLedEvent(LED_GREEN);
-  else if (power == SHRINK || power == FAST) showLedEvent(LED_PURPLE);
+  else if (power == SHRINK || power == FAST || power == BALL_SHRINK) showLedEvent(LED_PURPLE);
   else showLedEvent(LED_BLUE);
   activatePower(power);
 }
@@ -733,7 +740,8 @@ void prepareBall() {
 }
 
 void showEndScreen() {
-  Pantallas::final(tft, win, score, sessionRecord, endSelection, lastTimeBonus, finalDifficultyBonus);
+  Pantallas::final(tft, win, score, sessionRecord, endSelection, lastTimeBonus,
+                   finalDifficultyBonus, controlMode == CONTROL_WHEEL ? WHEEL_BONUS : 0);
 }
 
 void resetGame() {
@@ -745,7 +753,7 @@ void resetGame() {
   lastTimeBonus = 0;
   finalDifficultyBonus = 0;
   currentLevel = 0;
-  ball.radius = DIFFICULTY_RADIUS[difficulty];
+  baseBallRadius = DIFFICULTY_RADIUS[difficulty];
   loadLevel();
 }
 
@@ -760,6 +768,7 @@ void loadLevel() {
 
   ball.previousX = ball.x;
   ball.previousY = ball.y;
+  previousBallRadius = ball.radius;
   paddle.previousX = paddle.x;
   paddle.previousWidth = paddle.width;
 

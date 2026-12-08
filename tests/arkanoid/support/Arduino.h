@@ -12,3 +12,8 @@ template <typename T>
 T constrain(T value, T minimum, T maximum) {
   return value < minimum ? minimum : value > maximum ? maximum : value;
 }
+
+template <typename T>
+T max(T a, T b) { return a > b ? a : b; }
+
+unsigned long millis();

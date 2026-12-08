@@ -12,18 +12,18 @@ void drawHudDisplay(TFT_eSPI &tft, const HudData &data) {
   int statsFont = (tft.fontsLoaded() & 0x0004) ? 2 : 4;
   tft.drawString(text, 3, statsFont == 2 ? 6 : 2, statsFont);
   int powerStart = 3 + tft.textWidth(text, statsFont) + 5;
-  const PowerType order[] = { EXPAND, SHRINK, SLOW, FAST, CATCH, LASER, MULTIBALL };
+  const PowerType order[] = { EXPAND, SHRINK, SLOW, FAST, BALL_GROW, BALL_SHRINK, CATCH, LASER, MULTIBALL };
   const uint8_t digits[10][5] = {
     {7,5,5,5,7}, {2,6,2,2,7}, {7,1,7,4,7}, {7,1,7,1,7}, {5,5,7,1,1},
     {7,4,7,1,7}, {7,4,7,5,7}, {7,1,1,1,1}, {7,5,7,5,7}, {7,5,7,1,7}
   };
   int slot = 0;
-  for (int i = 0; i < 7 && powerStart + (slot + 1) * 30 <= SCREEN_WIDTH - 2; i++) {
+  for (unsigned int i = 0; i < sizeof(order) / sizeof(order[0]) && powerStart + (slot + 1) * 30 <= SCREEN_WIDTH - 2; i++) {
     PowerType power = order[i];
     unsigned long remaining = data.powerRemaining[power];
     if (!remaining) continue;
     int x = powerStart + slot++ * 30;
-    bool negative = power == SHRINK || power == FAST;
+    bool negative = power == SHRINK || power == FAST || power == BALL_SHRINK;
     uint16_t color = negative ? TFT_RED : TFT_GREEN;
     tft.drawRect(x, 3, 29, 24, color);
     if (power == LASER) {
