@@ -14,7 +14,7 @@ proyectiles. Las constantes generales y los pines están en
 `arkanoid/configuracion.h`; los pines del display permanecen en
 `arkanoid/build_opt.h`.
 
-## Hardware (común a ambos juegos)
+## Hardware
 
 - Placa ESP32 (NodeMCU-32S / DOIT DevKit V1)
 - Display TFT ILI9341 240x320 (SPI)
@@ -60,12 +60,9 @@ otro valor de curva.
 | LED RGB, rojo / verde / azul | GPIO13 / GPIO16 / GPIO17, cada uno con una resistencia de 330 Ω |
 
 Conectar el potenciómetro a **3,3 V, no a 5 V**, para no superar la tensión
-admitida por la entrada del ESP32. GPIO34 es una entrada analógica ADC1 y no
-necesita resistencia pull-up para esta conexión. Si el sentido de giro resulta
+admitida por la entrada del ESP32. GPIO34 es una entrada analógica ADC1. Si el sentido de giro resulta
 contrario al deseado, se pueden intercambiar los dos cables de los extremos,
 manteniendo el cursor en GPIO34.
-
-El diagrama `arkanoid/diagram.json` incluye el potenciómetro para Wokwi.
 
 ### Controles de Arkanoid
 
@@ -95,7 +92,7 @@ En el **Arduino IDE**:
 - Gestor de librerías: instalar **TFT_eSPI** (Bodmer).
 - Driver USB: si no aparece el puerto, instalar el **CP210x VCP** (Silicon Labs).
 
-La configuración de pines del display está versionada en el `build_opt.h` de cada juego (no hace falta editar la librería en `Arduino/libraries`).
+La configuración de pines del display está versionada en el `build_opt.h` de cada juego.
 
 En **terminal** con `arduino-cli`:
 
@@ -132,24 +129,23 @@ Desde la carpeta raíz del proyecto, usando el `arduino-cli.exe` incluido en Ard
 
 Arkanoid:
 ```bash
-"/c/Users/Vaqui/AppData/Local/Programs/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe" compile --fqbn esp32:esp32:esp32doit-devkit-v1 --output-dir arkanoid/build --upload -p COM3 arkanoid
+"/c/Users/TU_USUARIO/AppData/Local/Programs/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe" compile --fqbn esp32:esp32:esp32doit-devkit-v1 --output-dir arkanoid/build --upload -p COM3 arkanoid
 ```
 
 Racing:
 ```bash
-"/c/Users/Vaqui/AppData/Local/Programs/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe" compile --fqbn esp32:esp32:esp32doit-devkit-v1 --output-dir racing/build --upload -p COM3 racing
+"/c/Users/TU_USUARIO/AppData/Local/Programs/Arduino IDE/resources/app/lib/backend/resources/arduino-cli.exe" compile --fqbn esp32:esp32:esp32doit-devkit-v1 --output-dir racing/build --upload -p COM3 racing
 ```
 
-Reemplazar `COM3` por el puerto de la placa y ajustar la ruta de `arduino-cli.exe` si Arduino IDE está instalado en otra ubicación. Cada juego guarda sus archivos compilados en su propia carpeta `build`.
+Reemplazar `COM3` por el puerto de la placa y ajustar la ruta de `arduino-cli.exe` si Arduino IDE está instalado en otra ubicación.
 
-También están las tareas de VS Code **"Compilar Arkanoid"**, **"Compilar y subir Arkanoid"**, **"Compilar Racing"** y **"Compilar y subir Racing"**.
+Se configuraron tareas de VS Code **"Compilar y subir"** ambos juegos.
 
 ## Pruebas automáticas de Arkanoid
 
 Las pruebas en `tests/arkanoid/` ejecutan el código real de `niveles.cpp` y `pelota.cpp` en la
 computadora, sin pantalla ni placa. Comprueban diseños y tipos de ladrillos,
 temporizador, bonificaciones y algunos comportamientos de pelota y multiball.
-No sustituyen las pruebas manuales del juego en el ESP32.
 
 Se necesitan Python 3 y un compilador C++ instalado (`g++`, `clang++` o `zig`).
 Abrir una terminal que no sea Git Bash y ejecutar el comando correspondiente
@@ -170,9 +166,8 @@ python3 tests/arkanoid/run_tests.py --compiler g++
 Para usar otro compilador, reemplazar `g++` por su nombre o ruta; también se
 puede establecer la variable de entorno `CXX`. El script crea el ejecutable en
 una carpeta temporal y lo elimina al terminar. El archivo de compatibilidad
-`tests/arkanoid/support/Arduino.h` solo se usa en estas pruebas y no modifica el
-firmware. El tamaño de `unsigned long` puede variar entre la computadora y el
-ESP32; las pruebas no reemplazan la validación en la placa.
+`tests/arkanoid/support/Arduino.h` solo se usa en estas pruebas. El tamaño de `unsigned long` puede variar entre la computadora y el
+ESP32.
 
 ## Simular en Wokwi
 
