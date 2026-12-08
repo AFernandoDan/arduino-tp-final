@@ -4,6 +4,19 @@
 
 const int MAX_EXTRA_BALLS = 2;
 
+struct BallState {
+  float x, y;
+  float previousX, previousY;
+  float vx, vy;
+  int radius;
+};
+
+struct PaddleState {
+  int x, y;
+  int previousX;
+  int width, previousWidth;
+};
+
 struct ExtraBall {
   bool active, caught;
   float x, y, vx, vy, previousX, previousY, offset;

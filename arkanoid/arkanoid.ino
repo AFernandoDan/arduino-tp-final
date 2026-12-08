@@ -21,19 +21,11 @@ const int DIFFICULTY_RADIUS[] = { 7, 6, 5 };
 const char *const DIFFICULTY_NAMES[] = { "Facil", "Normal", "Dificil" };
 int difficulty = 1;
 int difficultySelection = 1;
-int ballRadius = 6;
 int currentLevel = 0;
 bool levelCleared = false;
 
-float ball_x, ball_y;
-float prev_ball_x, prev_ball_y;
-float ball_speed_x = BALL_SPEED;
-float ball_speed_y = -BALL_SPEED;
-
-int paddle_x, paddle_y;
-int prev_paddle_x;
-int paddleWidth = BASE_PADDLE_WIDTH;
-int prevPaddleWidth = BASE_PADDLE_WIDTH;
+BallState ball = { 0, 0, 0, 0, BALL_SPEED, -BALL_SPEED, 6 };
+PaddleState paddle = { 0, 0, 0, BASE_PADDLE_WIDTH, BASE_PADDLE_WIDTH };
 
 Brick bricks[BRICK_COLUMNS][BRICK_ROWS];
 int lastBrickX = -1, lastBrickY = -1;
@@ -129,14 +121,14 @@ void lifeGainSound() { playSound(SOUND_LIFE_GAIN); }
 
 PowerContext powers = {
   timedPowers, powerClock, catchRemaining, laserRemaining, laserHudClock, multiballRemaining,
-  laserShots, paddle_x, paddleWidth, lives, ball_speed_x, ball_speed_y, ballCaught, extraBalls,
+  laserShots, paddle.x, paddle.width, lives, ball.vx, ball.vy, ballCaught, extraBalls,
   addExtraBall, clearExtraBalls, drawHud, lifeGainSound
 };
 
 ExtraBallContext extraBallContext = {
-  extraBalls, ball_x, ball_y, ball_speed_x, ball_speed_y, caughtOffset,
+  extraBalls, ball.x, ball.y, ball.vx, ball.vy, caughtOffset,
   ballCaught, processingExtraBall, extraBallLost, lastBrickX, lastBrickY,
-  paddle_x, paddle_y, paddleWidth, ballRadius, game_over, levelCleared,
+  paddle.x, paddle.y, paddle.width, ball.radius, game_over, levelCleared,
   moveBall, restoreBallArea
 };
 
@@ -158,6 +150,13 @@ void setup() {
 }
 
 bool updateScreens();
+void updateMainMenu();
+void updateDifficultyMenu();
+bool updatePlayingScreen();
+void updatePauseMenu();
+void updateConfirmMenu();
+void updateLevelTransition();
+void updateEndMenu();
 
 void loop() {
   updateSound();
@@ -175,134 +174,157 @@ bool updateScreens() {
   if (screen != PLAYING && btnAction.wasPressed()) playSound(SOUND_CONFIRM);
   if ((screen == DIFFICULTY_MENU || screen == CONFIRM_MENU) && btnPause.wasPressed()) playSound(SOUND_BACK);
 
-  if (screen == MAIN_MENU) {
-    if (btnLeft.wasPressed() || btnRight.wasPressed()) {
-      mainSelection = 1 - mainSelection;
-      playSound(SOUND_NAV);
-      drawMainMenu();
-    } else if (btnAction.wasPressed()) {
-      if (mainSelection == 0) {
-        resetGame();
-        screen = PLAYING;
-      } else {
-        difficultySelection = difficulty;
-        screen = DIFFICULTY_MENU;
-        drawDifficultyMenu();
-      }
-    }
-  } else if (screen == DIFFICULTY_MENU) {
-    if (btnPause.wasPressed()) {
-      screen = MAIN_MENU;
-      drawMainMenu();
-    } else if (btnLeft.wasPressed() || btnRight.wasPressed()) {
-      difficultySelection = (difficultySelection + (btnLeft.wasPressed() ? 2 : 1)) % 3;
-      playSound(SOUND_NAV);
-      drawDifficultyMenu();
-    } else if (btnAction.wasPressed()) {
-      difficulty = difficultySelection;
-      screen = MAIN_MENU;
-      drawMainMenu();
-    }
-  } else if (screen == PLAYING) {
-    updatePowerTimers();
-    updateLevelTimer();
-    if (btnPause.wasPressed()) {
-      stopSound();
-      playSound(SOUND_PAUSE);
-      pauseSelection = 0;
-      screen = PAUSE_MENU;
-      updateLed(screen == PLAYING, screen == PAUSE_MENU || screen == CONFIRM_MENU);
-      drawPauseMenu();
-      return false;
-    }
-    handleGameplay();
-    if (!game_over && !levelCleared) updateExtraBalls();
-    if (!game_over && !levelCleared) updateCapsules();
-    if (!game_over && !levelCleared) updateProjectiles();
-    drawGame();
-    if (game_over) {
-      clearCapsules();
-      clearProjectiles();
-      if (score > sessionRecord) {
-        sessionRecord = score;
-        saveRecord(sessionRecord);
-      }
-      endSelection = 0;
-      screen = END_MENU;
-      playSound(win ? SOUND_WIN : SOUND_LOSE);
-      showEndScreen();
-    } else if (levelCleared) {
-      clearCapsules();
-      clearProjectiles();
-      screen = LEVEL_TRANSITION;
-      playSound(SOUND_LEVEL);
-      drawLevelTransition();
-    }
-  } else if (screen == PAUSE_MENU) {
-    if (btnLeft.wasPressed() || btnRight.wasPressed()) {
-      pauseSelection = (pauseSelection + (btnLeft.wasPressed() ? 2 : 1)) % 3;
-      playSound(SOUND_NAV);
-      drawPauseMenu();
-    } else if (btnAction.wasPressed()) {
-      if (pauseSelection == 0) {
-        screen = PLAYING;
-        playSound(SOUND_RESUME);
-        restoreGameScreen();
-        powerClock = millis();
-        levelClock = millis();
-      } else {
-        confirmSelection = 1;
-        screen = CONFIRM_MENU;
-        drawConfirmation();
-      }
-    }
-  } else if (screen == CONFIRM_MENU) {
-    if (btnPause.wasPressed()) {
-      screen = PAUSE_MENU;
-      drawPauseMenu();
-    } else if (btnLeft.wasPressed() || btnRight.wasPressed()) {
-      confirmSelection = 1 - confirmSelection;
-      playSound(SOUND_NAV);
-      drawConfirmation();
-    } else if (btnAction.wasPressed()) {
-      if (confirmSelection == 1) {
-        screen = PAUSE_MENU;
-        drawPauseMenu();
-      } else if (pauseSelection == 1) {
-        resetGame();
-        screen = PLAYING;
-      } else {
-        clearCapsules();
-        clearProjectiles();
-        screen = MAIN_MENU;
-        drawMainMenu();
-      }
-    }
-  } else if (screen == LEVEL_TRANSITION) {
-    if (btnAction.wasPressed()) {
-      currentLevel++;
-      loadLevel();
-      screen = PLAYING;
-    }
-  } else if (screen == END_MENU) {
-    if (win && btnAction.wasPressed()) {
-      screen = MAIN_MENU;
-      drawMainMenu();
-    } else if (!win && (btnLeft.wasPressed() || btnRight.wasPressed())) {
-      endSelection = 1 - endSelection;
-      playSound(SOUND_NAV);
-      showEndScreen();
-    } else if (!win && btnAction.wasPressed()) {
-      if (endSelection == 0) {
-        resetGame();
-        screen = PLAYING;
-      } else {
-        screen = MAIN_MENU;
-        drawMainMenu();
-      }
-    }
+  switch (screen) {
+    case MAIN_MENU: updateMainMenu(); break;
+    case DIFFICULTY_MENU: updateDifficultyMenu(); break;
+    case PLAYING: return updatePlayingScreen();
+    case PAUSE_MENU: updatePauseMenu(); break;
+    case CONFIRM_MENU: updateConfirmMenu(); break;
+    case LEVEL_TRANSITION: updateLevelTransition(); break;
+    case END_MENU: updateEndMenu(); break;
   }
   return true;
+}
+
+void updateMainMenu() {
+  if (btnLeft.wasPressed() || btnRight.wasPressed()) {
+    mainSelection = 1 - mainSelection;
+    playSound(SOUND_NAV);
+    drawMainMenu();
+  } else if (btnAction.wasPressed()) {
+    if (mainSelection == 0) {
+      resetGame();
+      screen = PLAYING;
+    } else {
+      difficultySelection = difficulty;
+      screen = DIFFICULTY_MENU;
+      drawDifficultyMenu();
+    }
+  }
+}
+
+void updateDifficultyMenu() {
+  if (btnPause.wasPressed()) {
+    screen = MAIN_MENU;
+    drawMainMenu();
+  } else if (btnLeft.wasPressed() || btnRight.wasPressed()) {
+    difficultySelection = (difficultySelection + (btnLeft.wasPressed() ? 2 : 1)) % 3;
+    playSound(SOUND_NAV);
+    drawDifficultyMenu();
+  } else if (btnAction.wasPressed()) {
+    difficulty = difficultySelection;
+    screen = MAIN_MENU;
+    drawMainMenu();
+  }
+}
+
+bool updatePlayingScreen() {
+  updatePowerTimers();
+  updateLevelTimer();
+  if (btnPause.wasPressed()) {
+    stopSound();
+    playSound(SOUND_PAUSE);
+    pauseSelection = 0;
+    screen = PAUSE_MENU;
+    updateLed(screen == PLAYING, screen == PAUSE_MENU || screen == CONFIRM_MENU);
+    drawPauseMenu();
+    return false;
+  }
+  handleGameplay();
+  if (!game_over && !levelCleared) updateExtraBalls();
+  if (!game_over && !levelCleared) updateCapsules();
+  if (!game_over && !levelCleared) updateProjectiles();
+  drawGame();
+  if (game_over) {
+    clearCapsules();
+    clearProjectiles();
+    if (score > sessionRecord) {
+      sessionRecord = score;
+      saveRecord(sessionRecord);
+    }
+    endSelection = 0;
+    screen = END_MENU;
+    playSound(win ? SOUND_WIN : SOUND_LOSE);
+    showEndScreen();
+  } else if (levelCleared) {
+    clearCapsules();
+    clearProjectiles();
+    screen = LEVEL_TRANSITION;
+    playSound(SOUND_LEVEL);
+    drawLevelTransition();
+  }
+  return true;
+}
+
+void updatePauseMenu() {
+  if (btnLeft.wasPressed() || btnRight.wasPressed()) {
+    pauseSelection = (pauseSelection + (btnLeft.wasPressed() ? 2 : 1)) % 3;
+    playSound(SOUND_NAV);
+    drawPauseMenu();
+  } else if (btnAction.wasPressed()) {
+    if (pauseSelection == 0) {
+      screen = PLAYING;
+      playSound(SOUND_RESUME);
+      restoreGameScreen();
+      powerClock = millis();
+      levelClock = millis();
+    } else {
+      confirmSelection = 1;
+      screen = CONFIRM_MENU;
+      drawConfirmation();
+    }
+  }
+}
+
+void updateConfirmMenu() {
+  if (btnPause.wasPressed()) {
+    screen = PAUSE_MENU;
+    drawPauseMenu();
+  } else if (btnLeft.wasPressed() || btnRight.wasPressed()) {
+    confirmSelection = 1 - confirmSelection;
+    playSound(SOUND_NAV);
+    drawConfirmation();
+  } else if (btnAction.wasPressed()) {
+    if (confirmSelection == 1) {
+      screen = PAUSE_MENU;
+      drawPauseMenu();
+    } else if (pauseSelection == 1) {
+      resetGame();
+      screen = PLAYING;
+    } else {
+      clearCapsules();
+      clearProjectiles();
+      screen = MAIN_MENU;
+      drawMainMenu();
+    }
+  }
+}
+
+void updateLevelTransition() {
+  if (btnAction.wasPressed()) {
+    currentLevel++;
+    loadLevel();
+    screen = PLAYING;
+  }
+}
+
+void updateEndMenu() {
+  if (win && btnAction.wasPressed()) {
+    screen = MAIN_MENU;
+    drawMainMenu();
+  } else if (!win && (btnLeft.wasPressed() || btnRight.wasPressed())) {
+    endSelection = 1 - endSelection;
+    playSound(SOUND_NAV);
+    showEndScreen();
+  } else if (!win && btnAction.wasPressed()) {
+    if (endSelection == 0) {
+      resetGame();
+      screen = PLAYING;
+    } else {
+      screen = MAIN_MENU;
+      drawMainMenu();
+    }
+  }
 }
 
 void drawMainMenu() {
@@ -332,31 +354,31 @@ void restoreGameScreen() {
   tft.drawFastVLine(SCREEN_WIDTH - 1, HUD_HEIGHT, SCREEN_HEIGHT - HUD_HEIGHT, TFT_WHITE);
   drawBricks();
   drawPaddle();
-  drawBall(ball_x, ball_y);
+  drawBall(ball.x, ball.y);
   drawExtraBalls();
   for (int i = 0; i < MAX_CAPSULES; i++) {
     if (capsules[i].active) drawCapsule(capsules[i]);
   }
   drawProjectiles();
-  prev_ball_x = ball_x;
-  prev_ball_y = ball_y;
-  prev_paddle_x = paddle_x;
-  prevPaddleWidth = paddleWidth;
+  ball.previousX = ball.x;
+  ball.previousY = ball.y;
+  paddle.previousX = paddle.x;
+  paddle.previousWidth = paddle.width;
 }
 
 void handleGameplay() {
   if (btnLeft.isPressed()) {
-    paddle_x -= PADDLE_SPEED;
+    paddle.x -= PADDLE_SPEED;
   }
   if (btnRight.isPressed()) {
-    paddle_x += PADDLE_SPEED;
+    paddle.x += PADDLE_SPEED;
   }
 
-  if (paddle_x < FIELD_EDGE) {
-    paddle_x = FIELD_EDGE;
+  if (paddle.x < FIELD_EDGE) {
+    paddle.x = FIELD_EDGE;
   }
-  if (paddle_x > SCREEN_WIDTH - FIELD_EDGE - paddleWidth) {
-    paddle_x = SCREEN_WIDTH - FIELD_EDGE - paddleWidth;
+  if (paddle.x > SCREEN_WIDTH - FIELD_EDGE - paddle.width) {
+    paddle.x = SCREEN_WIDTH - FIELD_EDGE - paddle.width;
   }
 
   if (btnAction.wasPressed()) {
@@ -369,17 +391,17 @@ void handleGameplay() {
     fireLaser();
   }
   if (waitingForLaunch || ballCaught) {
-    float offset = ballCaught ? constrain(caughtOffset, 0.0f, (float)paddleWidth) : paddleWidth / 2.0f;
-    ball_x = paddle_x + offset;
-    ball_y = paddle_y - ballRadius - 1;
+    float offset = ballCaught ? constrain(caughtOffset, 0.0f, (float)paddle.width) : paddle.width / 2.0f;
+    ball.x = paddle.x + offset;
+    ball.y = paddle.y - ball.radius - 1;
   } else {
     moveBall();
   }
 }
 
 void moveBall() {
-  Pelota::avanzar(ball_x, ball_y, ball_speed_x, ball_speed_y, ballRadius);
-  if (ball_y + ballRadius > SCREEN_HEIGHT) {
+  Pelota::avanzar(ball.x, ball.y, ball.vx, ball.vy, ball.radius);
+  if (ball.y + ball.radius > SCREEN_HEIGHT) {
     if (processingExtraBall) {
       extraBallLost = true;
       return;
@@ -388,10 +410,10 @@ void moveBall() {
       if (extraBalls[i].active) {
         ExtraBall &other = extraBalls[i];
         restoreBallArea((int)other.previousX, (int)other.previousY);
-        ball_x = other.x;
-        ball_y = other.y;
-        ball_speed_x = other.vx;
-        ball_speed_y = other.vy;
+        ball.x = other.x;
+        ball.y = other.y;
+        ball.vx = other.vx;
+        ball.vy = other.vy;
         ballCaught = other.caught;
         caughtOffset = other.offset;
         lastBrickX = other.lastX;
@@ -416,21 +438,21 @@ void moveBall() {
     return;
   }
 
-  if (Pelota::rebotarPaleta(ball_x, ball_y, ball_speed_x, ball_speed_y, ballRadius,
-                            paddle_x, paddle_y, paddleWidth)) {
+  if (Pelota::rebotarPaleta(ball.x, ball.y, ball.vx, ball.vy, ball.radius,
+                            paddle.x, paddle.y, paddle.width)) {
     if (catchRemaining > 0) {
       ballCaught = true;
       playSound(SOUND_CATCH);
-      caughtOffset = constrain(ball_x - paddle_x, 0.0f, (float)paddleWidth);
-      ball_y = paddle_y - ballRadius - 1;
+      caughtOffset = constrain(ball.x - paddle.x, 0.0f, (float)paddle.width);
+      ball.y = paddle.y - ball.radius - 1;
     }
     buzzerImpact();
   }
 
-  int ball_grid_x = (int)((ball_x - BRICK_OFFSET_X) / (float)(BRICK_WIDTH + BRICK_GAP));
-  int ball_grid_y = (int)((ball_y - BRICK_OFFSET_Y) / (float)(BRICK_HEIGHT + BRICK_GAP));
+  int ball_grid_x = (int)((ball.x - BRICK_OFFSET_X) / (float)(BRICK_WIDTH + BRICK_GAP));
+  int ball_grid_y = (int)((ball.y - BRICK_OFFSET_Y) / (float)(BRICK_HEIGHT + BRICK_GAP));
 
-  if (ball_x < BRICK_OFFSET_X || ball_y < BRICK_OFFSET_Y ||
+  if (ball.x < BRICK_OFFSET_X || ball.y < BRICK_OFFSET_Y ||
       ball_grid_x < 0 || ball_grid_x >= BRICK_COLUMNS ||
       ball_grid_y < 0 || ball_grid_y >= BRICK_ROWS ||
       bricks[ball_grid_x][ball_grid_y].type == EMPTY) {
@@ -439,13 +461,13 @@ void moveBall() {
   } else if (ball_grid_x != lastBrickX || ball_grid_y != lastBrickY) {
     lastBrickX = ball_grid_x;
     lastBrickY = ball_grid_y;
-    ball_speed_y = -ball_speed_y;
+    ball.vy = -ball.vy;
     processBrickHit(ball_grid_x, ball_grid_y);
   }
 }
 
 void drawGame() {
-  tft.fillCircle((int)prev_ball_x, (int)prev_ball_y, ballRadius, TFT_BLACK);
+  tft.fillCircle((int)ball.previousX, (int)ball.previousY, ball.radius, TFT_BLACK);
   for (int i = 0; i < MAX_EXTRA_BALLS; i++) {
     if (extraBalls[i].active) {
       restoreBallArea((int)extraBalls[i].previousX, (int)extraBalls[i].previousY);
@@ -457,16 +479,16 @@ void drawGame() {
       int bx = BRICK_OFFSET_X + x * (BRICK_WIDTH + BRICK_GAP);
       int by = BRICK_OFFSET_Y + y * (BRICK_HEIGHT + BRICK_GAP);
       if (bricks[x][y].type != EMPTY &&
-          prev_ball_x + ballRadius >= bx && prev_ball_x - ballRadius < bx + BRICK_WIDTH &&
-          prev_ball_y + ballRadius >= by && prev_ball_y - ballRadius < by + BRICK_HEIGHT) {
+          ball.previousX + ball.radius >= bx && ball.previousX - ball.radius < bx + BRICK_WIDTH &&
+          ball.previousY + ball.radius >= by && ball.previousY - ball.radius < by + BRICK_HEIGHT) {
         drawBrick(x, y);
       }
     }
   }
-  tft.fillRect(prev_paddle_x, paddle_y, prevPaddleWidth, PADDLE_HEIGHT, TFT_BLACK);
+  tft.fillRect(paddle.previousX, paddle.y, paddle.previousWidth, PADDLE_HEIGHT, TFT_BLACK);
 
   drawPaddle();
-  drawBall(ball_x, ball_y);
+  drawBall(ball.x, ball.y);
   drawExtraBalls();
   tft.drawFastVLine(0, HUD_HEIGHT, SCREEN_HEIGHT - HUD_HEIGHT, TFT_WHITE);
   tft.drawFastVLine(SCREEN_WIDTH - 1, HUD_HEIGHT, SCREEN_HEIGHT - HUD_HEIGHT, TFT_WHITE);
@@ -476,10 +498,10 @@ void drawGame() {
   }
   drawProjectiles();
 
-  prev_ball_x = ball_x;
-  prev_ball_y = ball_y;
-  prev_paddle_x = paddle_x;
-  prevPaddleWidth = paddleWidth;
+  ball.previousX = ball.x;
+  ball.previousY = ball.y;
+  paddle.previousX = paddle.x;
+  paddle.previousWidth = paddle.width;
   for (int i = 0; i < MAX_EXTRA_BALLS; i++) {
     if (extraBalls[i].active) {
       extraBalls[i].previousX = extraBalls[i].x;
@@ -534,7 +556,7 @@ void restoreCapsuleArea(int x, int y) {
 }
 
 void restoreBallArea(int x, int y) {
-  restoreArea(x - ballRadius, y - ballRadius, 2 * ballRadius + 1, 2 * ballRadius + 1);
+  restoreArea(x - ball.radius, y - ball.radius, 2 * ball.radius + 1, 2 * ball.radius + 1);
 }
 
 void restoreArea(int x, int y, int width, int height) {
@@ -568,7 +590,7 @@ void collectCapsule(PowerType power) {
 }
 
 void updateCapsules() {
-  Capsulas::actualizar(capsules, paddle_x, paddle_y, paddleWidth, restoreCapsuleArea, collectCapsule);
+  Capsulas::actualizar(capsules, paddle.x, paddle.y, paddle.width, restoreCapsuleArea, collectCapsule);
 }
 
 void activatePower(PowerType power) {
@@ -584,8 +606,8 @@ void clearPowers() {
 }
 
 void addExtraBall() {
-  Pelota::agregarExtra(extraBalls, ball_x, ball_y, ball_speed_x, ball_speed_y,
-                       ballCaught, waitingForLaunch, paddle_x, lastBrickX, lastBrickY);
+  Pelota::agregarExtra(extraBalls, ball.x, ball.y, ball.vx, ball.vy,
+                       ballCaught, waitingForLaunch, paddle.x, lastBrickX, lastBrickY);
 }
 
 void clearExtraBalls() {
@@ -602,7 +624,7 @@ void updateExtraBalls() {
 
 void fireLaser() {
   if (laserRemaining == 0 || laserShots == 0) return;
-  if (Proyectiles::disparar(projectiles, paddle_x, paddle_y, paddleWidth)) {
+  if (Proyectiles::disparar(projectiles, paddle.x, paddle.y, paddle.width)) {
     playSound(SOUND_LASER);
     laserShots--;
     if (laserShots == 0) laserRemaining = 0;
@@ -630,13 +652,13 @@ void updateProjectiles() {
 }
 
 void drawPaddle() {
-  tft.fillRect(paddle_x, paddle_y, paddleWidth, PADDLE_HEIGHT, TFT_WHITE);
-  tft.drawFastHLine(paddle_x + 2, paddle_y + PADDLE_HEIGHT - 2, paddleWidth - 4, TFT_CYAN);
+  tft.fillRect(paddle.x, paddle.y, paddle.width, PADDLE_HEIGHT, TFT_WHITE);
+  tft.drawFastHLine(paddle.x + 2, paddle.y + PADDLE_HEIGHT - 2, paddle.width - 4, TFT_CYAN);
 }
 
 void drawBall(float x, float y) {
-  tft.fillCircle((int)x, (int)y, ballRadius, TFT_WHITE);
-  tft.fillCircle((int)x - ballRadius / 3, (int)y - ballRadius / 3, 1, TFT_CYAN);
+  tft.fillCircle((int)x, (int)y, ball.radius, TFT_WHITE);
+  tft.fillCircle((int)x - ball.radius / 3, (int)y - ball.radius / 3, 1, TFT_CYAN);
 }
 
 void drawHud() {
@@ -656,14 +678,14 @@ void drawHud() {
 void prepareBall() {
   lastBrickX = -1;
   lastBrickY = -1;
-  paddle_x = (SCREEN_WIDTH - paddleWidth) / 2;
-  paddle_y = PADDLE_Y;
-  ball_x = paddle_x + paddleWidth / 2.0f;
-  ball_y = paddle_y - ballRadius - 1;
+  paddle.x = (SCREEN_WIDTH - paddle.width) / 2;
+  paddle.y = PADDLE_Y;
+  ball.x = paddle.x + paddle.width / 2.0f;
+  ball.y = paddle.y - ball.radius - 1;
   int speedLevel = min(currentLevel, 2);
   float speed = DIFFICULTY_SPEED[difficulty] * (1.0f + 0.1f * speedLevel);
-  ball_speed_x = speed;
-  ball_speed_y = -speed;
+  ball.vx = speed;
+  ball.vy = -speed;
   waitingForLaunch = true;
 }
 
@@ -680,7 +702,7 @@ void resetGame() {
   lastTimeBonus = 0;
   finalDifficultyBonus = 0;
   currentLevel = 0;
-  ballRadius = DIFFICULTY_RADIUS[difficulty];
+  ball.radius = DIFFICULTY_RADIUS[difficulty];
   loadLevel();
 }
 
@@ -693,10 +715,10 @@ void loadLevel() {
   levelCleared = false;
   prepareBall();
 
-  prev_ball_x = ball_x;
-  prev_ball_y = ball_y;
-  prev_paddle_x = paddle_x;
-  prevPaddleWidth = paddleWidth;
+  ball.previousX = ball.x;
+  ball.previousY = ball.y;
+  paddle.previousX = paddle.x;
+  paddle.previousWidth = paddle.width;
 
   Niveles::cargarLadrillos(bricks, currentLevel, difficulty);
 
@@ -706,7 +728,7 @@ void loadLevel() {
   tft.drawFastVLine(SCREEN_WIDTH - 1, HUD_HEIGHT, SCREEN_HEIGHT - HUD_HEIGHT, TFT_WHITE);
   drawBricks();
   drawPaddle();
-  drawBall(ball_x, ball_y);
+  drawBall(ball.x, ball.y);
   powerClock = millis();
   levelClock = powerClock;
   for (int i = 0; i < MAX_CAPSULES; i++) {
