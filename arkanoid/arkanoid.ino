@@ -158,6 +158,13 @@ void setup() {
 }
 
 bool updateScreens();
+void updateMainMenu();
+void updateDifficultyMenu();
+bool updatePlayingScreen();
+void updatePauseMenu();
+void updateConfirmMenu();
+void updateLevelTransition();
+void updateEndMenu();
 
 void loop() {
   updateSound();
@@ -175,134 +182,157 @@ bool updateScreens() {
   if (screen != PLAYING && btnAction.wasPressed()) playSound(SOUND_CONFIRM);
   if ((screen == DIFFICULTY_MENU || screen == CONFIRM_MENU) && btnPause.wasPressed()) playSound(SOUND_BACK);
 
-  if (screen == MAIN_MENU) {
-    if (btnLeft.wasPressed() || btnRight.wasPressed()) {
-      mainSelection = 1 - mainSelection;
-      playSound(SOUND_NAV);
-      drawMainMenu();
-    } else if (btnAction.wasPressed()) {
-      if (mainSelection == 0) {
-        resetGame();
-        screen = PLAYING;
-      } else {
-        difficultySelection = difficulty;
-        screen = DIFFICULTY_MENU;
-        drawDifficultyMenu();
-      }
-    }
-  } else if (screen == DIFFICULTY_MENU) {
-    if (btnPause.wasPressed()) {
-      screen = MAIN_MENU;
-      drawMainMenu();
-    } else if (btnLeft.wasPressed() || btnRight.wasPressed()) {
-      difficultySelection = (difficultySelection + (btnLeft.wasPressed() ? 2 : 1)) % 3;
-      playSound(SOUND_NAV);
-      drawDifficultyMenu();
-    } else if (btnAction.wasPressed()) {
-      difficulty = difficultySelection;
-      screen = MAIN_MENU;
-      drawMainMenu();
-    }
-  } else if (screen == PLAYING) {
-    updatePowerTimers();
-    updateLevelTimer();
-    if (btnPause.wasPressed()) {
-      stopSound();
-      playSound(SOUND_PAUSE);
-      pauseSelection = 0;
-      screen = PAUSE_MENU;
-      updateLed(screen == PLAYING, screen == PAUSE_MENU || screen == CONFIRM_MENU);
-      drawPauseMenu();
-      return false;
-    }
-    handleGameplay();
-    if (!game_over && !levelCleared) updateExtraBalls();
-    if (!game_over && !levelCleared) updateCapsules();
-    if (!game_over && !levelCleared) updateProjectiles();
-    drawGame();
-    if (game_over) {
-      clearCapsules();
-      clearProjectiles();
-      if (score > sessionRecord) {
-        sessionRecord = score;
-        saveRecord(sessionRecord);
-      }
-      endSelection = 0;
-      screen = END_MENU;
-      playSound(win ? SOUND_WIN : SOUND_LOSE);
-      showEndScreen();
-    } else if (levelCleared) {
-      clearCapsules();
-      clearProjectiles();
-      screen = LEVEL_TRANSITION;
-      playSound(SOUND_LEVEL);
-      drawLevelTransition();
-    }
-  } else if (screen == PAUSE_MENU) {
-    if (btnLeft.wasPressed() || btnRight.wasPressed()) {
-      pauseSelection = (pauseSelection + (btnLeft.wasPressed() ? 2 : 1)) % 3;
-      playSound(SOUND_NAV);
-      drawPauseMenu();
-    } else if (btnAction.wasPressed()) {
-      if (pauseSelection == 0) {
-        screen = PLAYING;
-        playSound(SOUND_RESUME);
-        restoreGameScreen();
-        powerClock = millis();
-        levelClock = millis();
-      } else {
-        confirmSelection = 1;
-        screen = CONFIRM_MENU;
-        drawConfirmation();
-      }
-    }
-  } else if (screen == CONFIRM_MENU) {
-    if (btnPause.wasPressed()) {
-      screen = PAUSE_MENU;
-      drawPauseMenu();
-    } else if (btnLeft.wasPressed() || btnRight.wasPressed()) {
-      confirmSelection = 1 - confirmSelection;
-      playSound(SOUND_NAV);
-      drawConfirmation();
-    } else if (btnAction.wasPressed()) {
-      if (confirmSelection == 1) {
-        screen = PAUSE_MENU;
-        drawPauseMenu();
-      } else if (pauseSelection == 1) {
-        resetGame();
-        screen = PLAYING;
-      } else {
-        clearCapsules();
-        clearProjectiles();
-        screen = MAIN_MENU;
-        drawMainMenu();
-      }
-    }
-  } else if (screen == LEVEL_TRANSITION) {
-    if (btnAction.wasPressed()) {
-      currentLevel++;
-      loadLevel();
-      screen = PLAYING;
-    }
-  } else if (screen == END_MENU) {
-    if (win && btnAction.wasPressed()) {
-      screen = MAIN_MENU;
-      drawMainMenu();
-    } else if (!win && (btnLeft.wasPressed() || btnRight.wasPressed())) {
-      endSelection = 1 - endSelection;
-      playSound(SOUND_NAV);
-      showEndScreen();
-    } else if (!win && btnAction.wasPressed()) {
-      if (endSelection == 0) {
-        resetGame();
-        screen = PLAYING;
-      } else {
-        screen = MAIN_MENU;
-        drawMainMenu();
-      }
-    }
+  switch (screen) {
+    case MAIN_MENU: updateMainMenu(); break;
+    case DIFFICULTY_MENU: updateDifficultyMenu(); break;
+    case PLAYING: return updatePlayingScreen();
+    case PAUSE_MENU: updatePauseMenu(); break;
+    case CONFIRM_MENU: updateConfirmMenu(); break;
+    case LEVEL_TRANSITION: updateLevelTransition(); break;
+    case END_MENU: updateEndMenu(); break;
   }
   return true;
+}
+
+void updateMainMenu() {
+  if (btnLeft.wasPressed() || btnRight.wasPressed()) {
+    mainSelection = 1 - mainSelection;
+    playSound(SOUND_NAV);
+    drawMainMenu();
+  } else if (btnAction.wasPressed()) {
+    if (mainSelection == 0) {
+      resetGame();
+      screen = PLAYING;
+    } else {
+      difficultySelection = difficulty;
+      screen = DIFFICULTY_MENU;
+      drawDifficultyMenu();
+    }
+  }
+}
+
+void updateDifficultyMenu() {
+  if (btnPause.wasPressed()) {
+    screen = MAIN_MENU;
+    drawMainMenu();
+  } else if (btnLeft.wasPressed() || btnRight.wasPressed()) {
+    difficultySelection = (difficultySelection + (btnLeft.wasPressed() ? 2 : 1)) % 3;
+    playSound(SOUND_NAV);
+    drawDifficultyMenu();
+  } else if (btnAction.wasPressed()) {
+    difficulty = difficultySelection;
+    screen = MAIN_MENU;
+    drawMainMenu();
+  }
+}
+
+bool updatePlayingScreen() {
+  updatePowerTimers();
+  updateLevelTimer();
+  if (btnPause.wasPressed()) {
+    stopSound();
+    playSound(SOUND_PAUSE);
+    pauseSelection = 0;
+    screen = PAUSE_MENU;
+    updateLed(screen == PLAYING, screen == PAUSE_MENU || screen == CONFIRM_MENU);
+    drawPauseMenu();
+    return false;
+  }
+  handleGameplay();
+  if (!game_over && !levelCleared) updateExtraBalls();
+  if (!game_over && !levelCleared) updateCapsules();
+  if (!game_over && !levelCleared) updateProjectiles();
+  drawGame();
+  if (game_over) {
+    clearCapsules();
+    clearProjectiles();
+    if (score > sessionRecord) {
+      sessionRecord = score;
+      saveRecord(sessionRecord);
+    }
+    endSelection = 0;
+    screen = END_MENU;
+    playSound(win ? SOUND_WIN : SOUND_LOSE);
+    showEndScreen();
+  } else if (levelCleared) {
+    clearCapsules();
+    clearProjectiles();
+    screen = LEVEL_TRANSITION;
+    playSound(SOUND_LEVEL);
+    drawLevelTransition();
+  }
+  return true;
+}
+
+void updatePauseMenu() {
+  if (btnLeft.wasPressed() || btnRight.wasPressed()) {
+    pauseSelection = (pauseSelection + (btnLeft.wasPressed() ? 2 : 1)) % 3;
+    playSound(SOUND_NAV);
+    drawPauseMenu();
+  } else if (btnAction.wasPressed()) {
+    if (pauseSelection == 0) {
+      screen = PLAYING;
+      playSound(SOUND_RESUME);
+      restoreGameScreen();
+      powerClock = millis();
+      levelClock = millis();
+    } else {
+      confirmSelection = 1;
+      screen = CONFIRM_MENU;
+      drawConfirmation();
+    }
+  }
+}
+
+void updateConfirmMenu() {
+  if (btnPause.wasPressed()) {
+    screen = PAUSE_MENU;
+    drawPauseMenu();
+  } else if (btnLeft.wasPressed() || btnRight.wasPressed()) {
+    confirmSelection = 1 - confirmSelection;
+    playSound(SOUND_NAV);
+    drawConfirmation();
+  } else if (btnAction.wasPressed()) {
+    if (confirmSelection == 1) {
+      screen = PAUSE_MENU;
+      drawPauseMenu();
+    } else if (pauseSelection == 1) {
+      resetGame();
+      screen = PLAYING;
+    } else {
+      clearCapsules();
+      clearProjectiles();
+      screen = MAIN_MENU;
+      drawMainMenu();
+    }
+  }
+}
+
+void updateLevelTransition() {
+  if (btnAction.wasPressed()) {
+    currentLevel++;
+    loadLevel();
+    screen = PLAYING;
+  }
+}
+
+void updateEndMenu() {
+  if (win && btnAction.wasPressed()) {
+    screen = MAIN_MENU;
+    drawMainMenu();
+  } else if (!win && (btnLeft.wasPressed() || btnRight.wasPressed())) {
+    endSelection = 1 - endSelection;
+    playSound(SOUND_NAV);
+    showEndScreen();
+  } else if (!win && btnAction.wasPressed()) {
+    if (endSelection == 0) {
+      resetGame();
+      screen = PLAYING;
+    } else {
+      screen = MAIN_MENU;
+      drawMainMenu();
+    }
+  }
 }
 
 void drawMainMenu() {
