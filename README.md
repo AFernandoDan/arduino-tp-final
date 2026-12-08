@@ -101,10 +101,10 @@ También están las tareas de VS Code **"Compilar Arkanoid"**, **"Compilar y sub
 
 ## Pruebas automáticas de Arkanoid
 
-Las pruebas en `tests/arkanoid/` ejecutan el código real de `niveles.cpp` en la
+Las pruebas en `tests/arkanoid/` ejecutan el código real de `niveles.cpp` y `pelota.cpp` en la
 computadora, sin pantalla ni placa. Comprueban diseños y tipos de ladrillos,
-temporizador y bonificaciones. No sustituyen las pruebas manuales del juego en
-el ESP32.
+temporizador, bonificaciones y algunos comportamientos de pelota y multiball.
+No sustituyen las pruebas manuales del juego en el ESP32.
 
 Se necesitan Python 3 y un compilador C++ instalado (`g++`, `clang++` o `zig`).
 Abrir una terminal que no sea Git Bash y ejecutar el comando correspondiente

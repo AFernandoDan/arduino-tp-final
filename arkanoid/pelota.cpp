@@ -74,7 +74,6 @@ void actualizarExtras(ExtraBallContext &c) {
   float mainOffset = c.offset;
   bool mainCaught = c.atrapada;
   int mainLastX = c.ultimoX, mainLastY = c.ultimoY;
-  c.procesando = true;
   for (int i = 0; i < MAX_EXTRA_BALLS; i++) {
     ExtraBall &ball = c.pelotas[i];
     if (!ball.active) continue;
@@ -82,15 +81,15 @@ void actualizarExtras(ExtraBallContext &c) {
     c.vx = ball.vx; c.vy = ball.vy;
     c.atrapada = ball.caught; c.offset = ball.offset;
     c.ultimoX = ball.lastX; c.ultimoY = ball.lastY;
-    c.perdida = false;
+    bool perdida = false;
     if (c.atrapada) {
       c.offset = constrain(c.offset, 0.0f, (float)c.ancho);
       c.x = c.paletaX + c.offset;
       c.y = c.paletaY - c.radio - 1;
     } else {
-      c.mover();
+      perdida = c.mover();
     }
-    if (c.perdida) {
+    if (perdida) {
       c.restaurar((int)ball.previousX, (int)ball.previousY);
       ball.active = false;
     } else {
@@ -101,7 +100,6 @@ void actualizarExtras(ExtraBallContext &c) {
     }
     if (c.finPartida || c.nivelSuperado) break;
   }
-  c.procesando = false;
   c.x = mainX; c.y = mainY;
   c.vx = mainVx; c.vy = mainVy;
   c.atrapada = mainCaught; c.offset = mainOffset;

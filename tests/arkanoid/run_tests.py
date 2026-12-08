@@ -21,16 +21,17 @@ def main():
         command.append("c++")
 
     with tempfile.TemporaryDirectory(prefix="arkanoid-tests-") as temp:
-        executable = Path(temp) / ("test_niveles.exe" if os.name == "nt" else "test_niveles")
-        command += [
-            "-std=c++11", "-Wall", "-Wextra", "-Werror",
-            "-I", str(test_dir / "support"), "-I", str(project / "arkanoid"),
-            str(test_dir / "test_niveles.cpp"), str(project / "arkanoid" / "niveles.cpp"),
-            "-o", str(executable),
-        ]
         try:
-            subprocess.run(command, check=True)
-            subprocess.run([str(executable)], check=True)
+            for name, source in (("niveles", "niveles.cpp"), ("pelota", "pelota.cpp")):
+                executable = Path(temp) / (f"test_{name}.exe" if os.name == "nt" else f"test_{name}")
+                compile_command = command + [
+                    "-std=c++11", "-Wall", "-Wextra", "-Werror",
+                    "-I", str(test_dir / "support"), "-I", str(project / "arkanoid"),
+                    str(test_dir / f"test_{name}.cpp"), str(project / "arkanoid" / source),
+                    "-o", str(executable),
+                ]
+                subprocess.run(compile_command, check=True)
+                subprocess.run([str(executable)], check=True)
         except FileNotFoundError as error:
             parser.exit(1, f"No se encontro el compilador: {error.filename}\n")
         except subprocess.CalledProcessError as error:

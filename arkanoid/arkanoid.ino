@@ -39,8 +39,6 @@ bool ballCaught = false;
 float caughtOffset = 0;
 ExtraBall extraBalls[MAX_EXTRA_BALLS] = {};
 unsigned long multiballRemaining = 0;
-bool processingExtraBall = false;
-bool extraBallLost = false;
 Projectile projectiles[MAX_PROJECTILES] = {};
 Capsule capsules[MAX_CAPSULES] = {};
 
@@ -78,7 +76,8 @@ void soundBrick(BrickType type) {
 
 void resetGame();
 void handleGameplay();
-void moveBall();
+bool moveBall(bool isExtraBall);
+bool moveExtraBall();
 void drawGame();
 void drawBricks();
 void showEndScreen();
@@ -127,9 +126,9 @@ PowerContext powers = {
 
 ExtraBallContext extraBallContext = {
   extraBalls, ball.x, ball.y, ball.vx, ball.vy, caughtOffset,
-  ballCaught, processingExtraBall, extraBallLost, lastBrickX, lastBrickY,
+  ballCaught, lastBrickX, lastBrickY,
   paddle.x, paddle.y, paddle.width, ball.radius, game_over, levelCleared,
-  moveBall, restoreBallArea
+  moveExtraBall, restoreBallArea
 };
 
 void setup() {
@@ -395,17 +394,19 @@ void handleGameplay() {
     ball.x = paddle.x + offset;
     ball.y = paddle.y - ball.radius - 1;
   } else {
-    moveBall();
+    moveBall(false);
   }
 }
 
-void moveBall() {
+bool moveExtraBall() {
+  return moveBall(true);
+}
+
+// Devuelve true solo cuando se pierde una pelota extra.
+bool moveBall(bool isExtraBall) {
   Pelota::avanzar(ball.x, ball.y, ball.vx, ball.vy, ball.radius);
   if (ball.y + ball.radius > SCREEN_HEIGHT) {
-    if (processingExtraBall) {
-      extraBallLost = true;
-      return;
-    }
+    if (isExtraBall) return true;
     for (int i = 0; i < MAX_EXTRA_BALLS; i++) {
       if (extraBalls[i].active) {
         ExtraBall &other = extraBalls[i];
@@ -419,7 +420,7 @@ void moveBall() {
         lastBrickX = other.lastX;
         lastBrickY = other.lastY;
         other.active = false;
-        return;
+        return false;
       }
     }
     clearCapsules();
@@ -435,7 +436,7 @@ void moveBall() {
     } else {
       prepareBall();
     }
-    return;
+    return false;
   }
 
   if (Pelota::rebotarPaleta(ball.x, ball.y, ball.vx, ball.vy, ball.radius,
@@ -464,6 +465,7 @@ void moveBall() {
     ball.vy = -ball.vy;
     processBrickHit(ball_grid_x, ball_grid_y);
   }
+  return false;
 }
 
 void drawGame() {

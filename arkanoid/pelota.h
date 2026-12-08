@@ -26,11 +26,11 @@ struct ExtraBall {
 struct ExtraBallContext {
   ExtraBall (&pelotas)[MAX_EXTRA_BALLS];
   float &x, &y, &vx, &vy, &offset;
-  bool &atrapada, &procesando, &perdida;
+  bool &atrapada;
   int &ultimoX, &ultimoY;
   const int &paletaX, &paletaY, &ancho, &radio;
   const bool &finPartida, &nivelSuperado;
-  void (*mover)();
+  bool (*mover)();
   void (*restaurar)(int, int);
 };
 
