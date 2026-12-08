@@ -6,6 +6,13 @@ void drawMenuBorder(TFT_eSPI &tft) {
   tft.drawRect(2, 2, SCREEN_WIDTH - 4, SCREEN_HEIGHT - 4, TFT_WHITE);
 }
 
+void prepareMenuScreen(TFT_eSPI &tft) {
+  tft.fillScreen(TFT_BLACK);
+  drawMenuBorder(tft);
+  tft.setTextSize(1);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+}
+
 void drawOptionBox(TFT_eSPI &tft, int centerX, int y, int width, bool selected) {
   if (selected) tft.drawRect(centerX - width / 2, y, width, 30, TFT_YELLOW);
 }
@@ -44,10 +51,7 @@ void menuPrincipal(TFT_eSPI &tft, int seleccion, int record, const char *dificul
 }
 
 void dificultad(TFT_eSPI &tft, int seleccion, const char *const nombres[]) {
-  tft.fillScreen(TFT_BLACK);
-  drawMenuBorder(tft);
-  tft.setTextSize(1);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  prepareMenuScreen(tft);
   tft.drawCentreString("Dificultad", SCREEN_WIDTH / 2, 20, 4);
   for (int i = 0; i < 3; i++) {
     tft.setTextColor(i == seleccion ? TFT_YELLOW : TFT_WHITE, TFT_BLACK);
@@ -59,10 +63,7 @@ void dificultad(TFT_eSPI &tft, int seleccion, const char *const nombres[]) {
 }
 
 void transicionNivel(TFT_eSPI &tft, int nivel, int bonificacion) {
-  tft.fillScreen(TFT_BLACK);
-  drawMenuBorder(tft);
-  tft.setTextSize(1);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  prepareMenuScreen(tft);
   char text[32];
   snprintf(text, sizeof(text), "Nivel %d superado!", nivel + 1);
   tft.drawCentreString(text, SCREEN_WIDTH / 2, 30, 4);
@@ -75,10 +76,7 @@ void transicionNivel(TFT_eSPI &tft, int nivel, int bonificacion) {
 
 void pausa(TFT_eSPI &tft, int seleccion) {
   const char *options[] = { "Continuar", "Reiniciar", "Menu principal" };
-  tft.fillScreen(TFT_BLACK);
-  drawMenuBorder(tft);
-  tft.setTextSize(1);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  prepareMenuScreen(tft);
   tft.drawCentreString("PAUSA", SCREEN_WIDTH / 2, 30, 4);
   for (int i = 0; i < 3; i++) {
     tft.setTextColor(i == seleccion ? TFT_YELLOW : TFT_WHITE, TFT_BLACK);
@@ -90,10 +88,7 @@ void pausa(TFT_eSPI &tft, int seleccion) {
 }
 
 void confirmacion(TFT_eSPI &tft, int seleccionPausa, int seleccion) {
-  tft.fillScreen(TFT_BLACK);
-  drawMenuBorder(tft);
-  tft.setTextSize(1);
-  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  prepareMenuScreen(tft);
   tft.drawCentreString(seleccionPausa == 1 ? "Reiniciar?" : "Volver al menu?", SCREEN_WIDTH / 2, 40, 4);
   tft.drawCentreString("Perderas la partida", SCREEN_WIDTH / 2, 80, 4);
   tft.setTextColor(seleccion == 0 ? TFT_YELLOW : TFT_WHITE, TFT_BLACK);

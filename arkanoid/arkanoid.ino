@@ -104,6 +104,7 @@ void drawPaddle();
 void drawBall(float x, float y);
 void drawBrick(int x, int y);
 void hitBrick(int x, int y);
+void processBrickHit(int x, int y);
 void checkLevelCleared();
 void clearCapsules();
 void spawnCapsule(int x, int y);
@@ -439,11 +440,7 @@ void moveBall() {
     lastBrickX = ball_grid_x;
     lastBrickY = ball_grid_y;
     ball_speed_y = -ball_speed_y;
-    BrickType type = bricks[ball_grid_x][ball_grid_y].type;
-    soundBrick(type);
-    hitBrick(ball_grid_x, ball_grid_y);
-    drawHud();
-    checkLevelCleared();
+    processBrickHit(ball_grid_x, ball_grid_y);
   }
 }
 
@@ -621,7 +618,7 @@ void clearProjectiles() {
   Proyectiles::limpiar(projectiles, restoreCapsuleArea);
 }
 
-void projectileHit(int x, int y) {
+void processBrickHit(int x, int y) {
   soundBrick(bricks[x][y].type);
   hitBrick(x, y);
   drawHud();
@@ -629,7 +626,7 @@ void projectileHit(int x, int y) {
 }
 
 void updateProjectiles() {
-  Proyectiles::actualizar(projectiles, bricks, game_over, levelCleared, restoreCapsuleArea, projectileHit);
+  Proyectiles::actualizar(projectiles, bricks, game_over, levelCleared, restoreCapsuleArea, processBrickHit);
 }
 
 void drawPaddle() {
