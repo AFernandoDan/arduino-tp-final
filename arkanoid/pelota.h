@@ -23,14 +23,18 @@ struct ExtraBall {
   int lastX, lastY;
 };
 
+// Vista sobre el movimiento de una pelota principal o extra.
+struct BallMotion {
+  float &x, &y, &vx, &vy, &offset;
+  bool &caught;
+  int &lastX, &lastY;
+};
+
 struct ExtraBallContext {
   ExtraBall (&pelotas)[MAX_EXTRA_BALLS];
-  float &x, &y, &vx, &vy, &offset;
-  bool &atrapada;
-  int &ultimoX, &ultimoY;
   const int &paletaX, &paletaY, &ancho, &radio;
   const bool &finPartida, &nivelSuperado;
-  bool (*mover)();
+  bool (*mover)(BallMotion &);
   void (*restaurar)(int, int);
 };
 

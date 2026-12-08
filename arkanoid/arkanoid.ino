@@ -76,8 +76,8 @@ void soundBrick(BrickType type) {
 
 void resetGame();
 void handleGameplay();
-bool moveBall(bool isExtraBall);
-bool moveExtraBall();
+bool moveBall(BallMotion &motion, bool isExtraBall);
+bool moveExtraBall(BallMotion &motion);
 void drawGame();
 void drawBricks();
 void showEndScreen();
@@ -125,9 +125,7 @@ PowerContext powers = {
 };
 
 ExtraBallContext extraBallContext = {
-  extraBalls, ball.x, ball.y, ball.vx, ball.vy, caughtOffset,
-  ballCaught, lastBrickX, lastBrickY,
-  paddle.x, paddle.y, paddle.width, ball.radius, game_over, levelCleared,
+  extraBalls, paddle.x, paddle.y, paddle.width, ball.radius, game_over, levelCleared,
   moveExtraBall, restoreBallArea
 };
 
@@ -394,18 +392,21 @@ void handleGameplay() {
     ball.x = paddle.x + offset;
     ball.y = paddle.y - ball.radius - 1;
   } else {
-    moveBall(false);
+    BallMotion motion = {
+      ball.x, ball.y, ball.vx, ball.vy, caughtOffset, ballCaught, lastBrickX, lastBrickY
+    };
+    moveBall(motion, false);
   }
 }
 
-bool moveExtraBall() {
-  return moveBall(true);
+bool moveExtraBall(BallMotion &motion) {
+  return moveBall(motion, true);
 }
 
 // Devuelve true solo cuando se pierde una pelota extra.
-bool moveBall(bool isExtraBall) {
-  Pelota::avanzar(ball.x, ball.y, ball.vx, ball.vy, ball.radius);
-  if (ball.y + ball.radius > SCREEN_HEIGHT) {
+bool moveBall(BallMotion &motion, bool isExtraBall) {
+  Pelota::avanzar(motion.x, motion.y, motion.vx, motion.vy, ball.radius);
+  if (motion.y + ball.radius > SCREEN_HEIGHT) {
     if (isExtraBall) return true;
     for (int i = 0; i < MAX_EXTRA_BALLS; i++) {
       if (extraBalls[i].active) {
@@ -439,30 +440,30 @@ bool moveBall(bool isExtraBall) {
     return false;
   }
 
-  if (Pelota::rebotarPaleta(ball.x, ball.y, ball.vx, ball.vy, ball.radius,
+  if (Pelota::rebotarPaleta(motion.x, motion.y, motion.vx, motion.vy, ball.radius,
                             paddle.x, paddle.y, paddle.width)) {
     if (catchRemaining > 0) {
-      ballCaught = true;
+      motion.caught = true;
       playSound(SOUND_CATCH);
-      caughtOffset = constrain(ball.x - paddle.x, 0.0f, (float)paddle.width);
-      ball.y = paddle.y - ball.radius - 1;
+      motion.offset = constrain(motion.x - paddle.x, 0.0f, (float)paddle.width);
+      motion.y = paddle.y - ball.radius - 1;
     }
     buzzerImpact();
   }
 
-  int ball_grid_x = (int)((ball.x - BRICK_OFFSET_X) / (float)(BRICK_WIDTH + BRICK_GAP));
-  int ball_grid_y = (int)((ball.y - BRICK_OFFSET_Y) / (float)(BRICK_HEIGHT + BRICK_GAP));
+  int ball_grid_x = (int)((motion.x - BRICK_OFFSET_X) / (float)(BRICK_WIDTH + BRICK_GAP));
+  int ball_grid_y = (int)((motion.y - BRICK_OFFSET_Y) / (float)(BRICK_HEIGHT + BRICK_GAP));
 
-  if (ball.x < BRICK_OFFSET_X || ball.y < BRICK_OFFSET_Y ||
+  if (motion.x < BRICK_OFFSET_X || motion.y < BRICK_OFFSET_Y ||
       ball_grid_x < 0 || ball_grid_x >= BRICK_COLUMNS ||
       ball_grid_y < 0 || ball_grid_y >= BRICK_ROWS ||
       bricks[ball_grid_x][ball_grid_y].type == EMPTY) {
-    lastBrickX = -1;
-    lastBrickY = -1;
-  } else if (ball_grid_x != lastBrickX || ball_grid_y != lastBrickY) {
-    lastBrickX = ball_grid_x;
-    lastBrickY = ball_grid_y;
-    ball.vy = -ball.vy;
+    motion.lastX = -1;
+    motion.lastY = -1;
+  } else if (ball_grid_x != motion.lastX || ball_grid_y != motion.lastY) {
+    motion.lastX = ball_grid_x;
+    motion.lastY = ball_grid_y;
+    motion.vy = -motion.vy;
     processBrickHit(ball_grid_x, ball_grid_y);
   }
   return false;

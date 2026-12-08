@@ -24,11 +24,11 @@ void check(bool condition, const char *message) {
   }
 }
 
-bool moveExtra() {
-  x += vx;
-  y += vy;
-  lastX = 7;
-  lastY = 3;
+bool moveExtra(BallMotion &motion) {
+  motion.x += motion.vx;
+  motion.y += motion.vy;
+  motion.lastX = 7;
+  motion.lastY = 3;
   if (finishLevel) levelCleared = true;
   return loseBall;
 }
@@ -40,8 +40,7 @@ void restore(int previousX, int previousY) {
 }
 
 ExtraBallContext context = {
-  extras, x, y, vx, vy, offset, caught, lastX, lastY,
-  paddleX, paddleY, width, radius, gameOver, levelCleared, moveExtra, restore
+  extras, paddleX, paddleY, width, radius, gameOver, levelCleared, moveExtra, restore
 };
 
 void checkMainUnchanged() {

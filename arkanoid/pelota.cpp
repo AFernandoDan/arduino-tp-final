@@ -70,39 +70,26 @@ void dibujarExtras(const ExtraBall (&pelotas)[MAX_EXTRA_BALLS], void (*dibujar)(
 }
 
 void actualizarExtras(ExtraBallContext &c) {
-  float mainX = c.x, mainY = c.y, mainVx = c.vx, mainVy = c.vy;
-  float mainOffset = c.offset;
-  bool mainCaught = c.atrapada;
-  int mainLastX = c.ultimoX, mainLastY = c.ultimoY;
   for (int i = 0; i < MAX_EXTRA_BALLS; i++) {
     ExtraBall &ball = c.pelotas[i];
     if (!ball.active) continue;
-    c.x = ball.x; c.y = ball.y;
-    c.vx = ball.vx; c.vy = ball.vy;
-    c.atrapada = ball.caught; c.offset = ball.offset;
-    c.ultimoX = ball.lastX; c.ultimoY = ball.lastY;
     bool perdida = false;
-    if (c.atrapada) {
-      c.offset = constrain(c.offset, 0.0f, (float)c.ancho);
-      c.x = c.paletaX + c.offset;
-      c.y = c.paletaY - c.radio - 1;
+    if (ball.caught) {
+      ball.offset = constrain(ball.offset, 0.0f, (float)c.ancho);
+      ball.x = c.paletaX + ball.offset;
+      ball.y = c.paletaY - c.radio - 1;
     } else {
-      perdida = c.mover();
+      BallMotion motion = {
+        ball.x, ball.y, ball.vx, ball.vy, ball.offset,
+        ball.caught, ball.lastX, ball.lastY
+      };
+      perdida = c.mover(motion);
     }
     if (perdida) {
       c.restaurar((int)ball.previousX, (int)ball.previousY);
       ball.active = false;
-    } else {
-      ball.x = c.x; ball.y = c.y;
-      ball.vx = c.vx; ball.vy = c.vy;
-      ball.caught = c.atrapada; ball.offset = c.offset;
-      ball.lastX = c.ultimoX; ball.lastY = c.ultimoY;
     }
     if (c.finPartida || c.nivelSuperado) break;
   }
-  c.x = mainX; c.y = mainY;
-  c.vx = mainVx; c.vy = mainVy;
-  c.atrapada = mainCaught; c.offset = mainOffset;
-  c.ultimoX = mainLastX; c.ultimoY = mainLastY;
 }
 }
