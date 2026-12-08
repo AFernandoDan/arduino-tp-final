@@ -99,6 +99,36 @@ Reemplazar `COM3` por el puerto de la placa y ajustar la ruta de `arduino-cli.ex
 
 También están las tareas de VS Code **"Compilar Arkanoid"**, **"Compilar y subir Arkanoid"**, **"Compilar Racing"** y **"Compilar y subir Racing"**.
 
+## Pruebas automáticas de Arkanoid
+
+Las pruebas en `tests/arkanoid/` ejecutan el código real de `niveles.cpp` en la
+computadora, sin pantalla ni placa. Comprueban diseños y tipos de ladrillos,
+temporizador y bonificaciones. No sustituyen las pruebas manuales del juego en
+el ESP32.
+
+Se necesitan Python 3 y un compilador C++ instalado (`g++`, `clang++` o `zig`).
+Abrir una terminal que no sea Git Bash y ejecutar el comando correspondiente
+desde la raíz del proyecto:
+
+**Windows (Símbolo del sistema / CMD):**
+
+```cmd
+py tests/arkanoid/run_tests.py --compiler g++
+```
+
+**Linux (terminal con `sh`):**
+
+```sh
+python3 tests/arkanoid/run_tests.py --compiler g++
+```
+
+Para usar otro compilador, reemplazar `g++` por su nombre o ruta; también se
+puede establecer la variable de entorno `CXX`. El script crea el ejecutable en
+una carpeta temporal y lo elimina al terminar. El archivo de compatibilidad
+`tests/arkanoid/support/Arduino.h` solo se usa en estas pruebas y no modifica el
+firmware. El tamaño de `unsigned long` puede variar entre la computadora y el
+ESP32; las pruebas no reemplazan la validación en la placa.
+
 ## Simular en Wokwi
 
 1. Compilar el juego (genera `<juego>/build/<juego>.ino.bin`).
