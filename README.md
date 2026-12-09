@@ -57,7 +57,7 @@ otro valor de curva.
 | Potenciómetro, un extremo | 3V3 |
 | Potenciómetro, otro extremo | GND |
 | Potenciómetro, terminal central (cursor) | GPIO34 |
-| LED RGB, ánodo común | 3V3 |
+| LED RGB, ánodo común | GND |
 | LED RGB, rojo / verde / azul | GPIO13 / GPIO16 / GPIO17, cada uno con una resistencia de 220 Ω |
 
 Conectar el potenciómetro a **3,3 V, no a 5 V**, para no superar la tensión
