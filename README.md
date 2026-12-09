@@ -20,6 +20,7 @@ proyectiles. Las constantes generales y los pines están en
 - Display TFT ILI9341 240x320 (SPI)
 - 2 pulsadores
 - Buzzer piezoeléctrico
+- Cable USB Micro para alimentación y programación
 
 ### Conexiones
 
@@ -57,7 +58,7 @@ otro valor de curva.
 | Potenciómetro, otro extremo | GND |
 | Potenciómetro, terminal central (cursor) | GPIO34 |
 | LED RGB, ánodo común | 3V3 |
-| LED RGB, rojo / verde / azul | GPIO13 / GPIO16 / GPIO17, cada uno con una resistencia de 330 Ω |
+| LED RGB, rojo / verde / azul | GPIO13 / GPIO16 / GPIO17, cada uno con una resistencia de 220 Ω |
 
 Conectar el potenciómetro a **3,3 V, no a 5 V**, para no superar la tensión
 admitida por la entrada del ESP32. GPIO34 es una entrada analógica ADC1. Si el sentido de giro resulta
@@ -81,7 +82,7 @@ al encenderlo se vuelve a proponer Botones.
 Para calibrar el volante en la placa, los extremos de lectura se pueden ajustar
 mediante `VOLANTE_ADC_MIN` y `VOLANTE_ADC_MAX` en `arkanoid/configuracion.h`.
 `VOLANTE_CURVA` permite compensar la respuesta no lineal de un potenciómetro
-A10K: el valor inicial es 2.0; 1.0 desactiva la compensación. Un valor mayor
+A10K: el valor inicial es 2.5; 1.0 desactiva la compensación. Un valor mayor
 desplaza la paleta más a la izquierda para una misma lectura intermedia.
 
 ## Dependencias
@@ -143,7 +144,7 @@ Se configuraron tareas de VS Code **"Compilar y subir"** ambos juegos.
 
 ## Pruebas automáticas de Arkanoid
 
-Las pruebas en `tests/arkanoid/` ejecutan el código real de `niveles.cpp` y `pelota.cpp` en la
+Las pruebas en `tests/arkanoid/` ejecutan el código real de `niveles.cpp`, `pelota.cpp` y `poderes.cpp` en la
 computadora, sin pantalla ni placa. Comprueban diseños y tipos de ladrillos,
 temporizador, bonificaciones y algunos comportamientos de pelota y multiball.
 
@@ -180,17 +181,19 @@ ESP32.
 `arkanoid/configuracion.h`:
 | Parámetro | Descripción |
 |---|---|
-| `CONFIG_BALL_SPEED_BASE` | Velocidad base de la pelota |
+| `CONFIG_BALL_SPEED_BASE` | Valor inicial de velocidad de la pelota; al comenzar una partida se reemplaza según la dificultad y el nivel |
 | `CONFIG_PADDLE_SPEED` | Velocidad de la paleta |
 | `CONFIG_BUZZER_PIN` | Pin del buzzer |
 
 Los patrones de sonido de Arkanoid, incluida la frecuencia y duración del impacto,
 se encuentran en `arkanoid/sonido.cpp` (`sndImpact`).
+Las velocidades por dificultad están en `DIFFICULTY_SPEED`, en
+`arkanoid/arkanoid.ino`; `prepareBall()` también las ajusta según el nivel.
 
 `racing/racing.ino`:
 | Parámetro | Descripción |
 |---|---|
-| `CONFIG_PLAYER_SPEED` | Avance de la pista |
+| `CONFIG_PLAYER_SPEED` | Constante definida para el avance de la pista, pero actualmente sin uso en la lógica |
 | `CONFIG_RIVAL_SPEED_MIN/MAX` | Velocidad de los autos rivales |
 | `CONFIG_MUSIC_TEMPO_MS` | Tempo de la música de fondo |
 | `CONFIG_BUZZER_PIN` | Pin del buzzer |
