@@ -38,8 +38,8 @@ proyectiles. Las constantes generales y los pines están en
 
 | Botón / Buzzer | ESP32 |
 |---|---|
-| Pulsador izquierdo / arriba | GPIO32 → GND |
-| Pulsador derecho / abajo | GPIO33 → GND |
+| Pulsador izquierdo / abajo | GPIO32 → GND |
+| Pulsador derecho / arriba | GPIO33 → GND |
 | Buzzer (+) | GPIO25 |
 | Buzzer (−) | GND |
 
