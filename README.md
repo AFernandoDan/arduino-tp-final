@@ -1,5 +1,7 @@
 # Juegos ESP32 + TFT ILI9341
 
+El proyecto consiste en el desarrollo de dos videojuegos interactivos sobre una plataforma basada en microcontroladores ESP32: una implementación de Arkanoid y un juego de carreras. Ambos utilizan una pantalla TFT para la representación gráfica y controles físicos para la interacción con el usuario, incorporando además efectos sonoros mediante un buzzer. El desarrollo integra programación en C++, electrónica digital, manejo de periféricos y diseño de interfaces, complementados con esquemas de conexión, simulación y pruebas automatizadas.
+
 Juegos para **ESP32** con pantalla **TFT ILI9341 240x320 (SPI)**, pulsadores y buzzer. Arkanoid también incorpora un potenciómetro y un LED RGB.
 
 - `arkanoid/`: Breakout (rompeladrillos).
@@ -84,6 +86,20 @@ mediante `VOLANTE_ADC_MIN` y `VOLANTE_ADC_MAX` en `arkanoid/configuracion.h`.
 `VOLANTE_CURVA` permite compensar la respuesta no lineal de un potenciómetro
 A10K: el valor inicial es 2.5; 1.0 desactiva la compensación. Un valor mayor
 desplaza la paleta más a la izquierda para una misma lectura intermedia.
+
+## Armado y esquemático
+
+### Esquemático
+
+![Esquemático de conexiones](assets/esquematico.png)
+
+### Armado
+
+![Armado 1](assets/armado_1.png)
+
+![Armado 2](assets/armado_2.png)
+
+![Armado 3](assets/armado_3.png)
 
 ## Dependencias
 
