@@ -10,16 +10,16 @@ static void setLedColor(LedColor color) {
   bool red = color == LED_RED || color == LED_PURPLE || color == LED_YELLOW || color == LED_WHITE;
   bool green = color == LED_GREEN || color == LED_YELLOW || color == LED_WHITE;
   bool blue = color == LED_BLUE || color == LED_PURPLE || color == LED_WHITE;
-  // Anodo comun: LOW enciende el canal.
-  digitalWrite(LED_RED_PIN, red ? LOW : HIGH);
-  digitalWrite(LED_GREEN_PIN, green ? LOW : HIGH);
-  digitalWrite(LED_BLUE_PIN, blue ? LOW : HIGH);
+  // Catodo comun: HIGH enciende el canal.
+  digitalWrite(LED_RED_PIN, red ? HIGH : LOW);
+  digitalWrite(LED_GREEN_PIN, green ? HIGH : LOW);
+  digitalWrite(LED_BLUE_PIN, blue ? HIGH : LOW);
 }
 
 void ledInit() {
-  digitalWrite(LED_RED_PIN, HIGH);
-  digitalWrite(LED_GREEN_PIN, HIGH);
-  digitalWrite(LED_BLUE_PIN, HIGH);
+  digitalWrite(LED_RED_PIN, LOW);
+  digitalWrite(LED_GREEN_PIN, LOW);
+  digitalWrite(LED_BLUE_PIN, LOW);
   pinMode(LED_RED_PIN, OUTPUT);
   pinMode(LED_GREEN_PIN, OUTPUT);
   pinMode(LED_BLUE_PIN, OUTPUT);

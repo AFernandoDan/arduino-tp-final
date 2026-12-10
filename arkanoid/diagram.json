@@ -70,7 +70,7 @@
       "id": "rgb",
       "top": 330,
       "left": 360,
-      "attrs": { "common": "anode" }
+      "attrs": { "common": "cathode" }
     },
     {
       "type": "wokwi-resistor",
@@ -128,7 +128,7 @@
     ["btnAction:1.r", "esp32:GND.2", "black", []],
     ["btnPause:2.l", "esp32:D27", "red", []],
     ["btnPause:1.r", "esp32:GND.2", "black", []],
-    ["rgb:COM", "esp32:3V3", "red", []],
+    ["rgb:COM", "esp32:GND.2", "black", []],
     ["rgb:R", "resRed:1", "red", []],
     ["resRed:2", "esp32:D13", "red", []],
     ["rgb:G", "resGreen:1", "green", []],
